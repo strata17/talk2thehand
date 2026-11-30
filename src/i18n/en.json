@@ -6,7 +6,13 @@
     "create": "Create game",
     "join": "Join game",
     "code_placeholder": "Room code",
-    "language": "Language"
+    "language": "Language",
+    "rounds": "Rounds",
+    "name_required": "Enter your name first.",
+    "code_required": "Enter the 4-letter room code.",
+    "language_en": "English",
+    "language_el": "Ελληνικά",
+    "or": "or"
   },
   "lobby": {
     "title": "Lobby",
@@ -16,7 +22,10 @@
     "start": "Start game",
     "leave": "Leave",
     "host": "Host",
-    "min_players": "Need at least 3 players"
+    "min_players": "Need at least 3 players",
+    "waiting_host": "Waiting for the host to start...",
+    "end_game": "End game",
+    "you": "You"
   },
   "round": {
     "title": "Round {{n}}",
@@ -26,7 +35,18 @@
     "submit": "Submit",
     "submitted": "Submitted. Waiting for others...",
     "pick_winner": "Pick the winner",
-    "your_hand": "Your hand"
+    "your_hand": "Your hand",
+    "waiting_count": "{{done}} of {{total}} answers in",
+    "waiting_players": "Waiting for players",
+    "boss_waiting": "Waiting for answers...",
+    "answers": "Answers",
+    "end_game": "End game",
+    "round_of": "Round {{n}} of {{max}}",
+    "loading": "Loading...",
+    "confirm_pick": "Pick this answer",
+    "end_confirm_title": "End the game?",
+    "end_confirm_message": "This ends the game for everyone.",
+    "cancel": "Cancel"
   },
   "results": {
     "title": "Results",
@@ -34,7 +54,11 @@
     "scores": "Scores",
     "next_round": "Next round",
     "play_again": "Play again",
-    "back_home": "Back to home"
+    "back_home": "Back to home",
+    "winner_badge": "Winner",
+    "points": "pts",
+    "game_over": "Game over",
+    "winners": "Winners"
   },
   "errors": {
     "generic": "Something went wrong. Please try again.",
@@ -44,6 +68,17 @@
     "already_submitted": "You already submitted a card.",
     "not_boss": "Only the Boss can do that.",
     "not_host": "Only the host can do that.",
-    "not_enough_players": "Not enough players to start."
+    "not_enough_players": "Not enough players to start.",
+    "network_error": "Network problem. Check your connection and try again.",
+    "unknown_error": "Something went wrong. Please try again.",
+    "unauthorized": "Your session expired. Please restart the app.",
+    "bad_request": "That request was not valid.",
+    "not_in_room": "You are not in this game.",
+    "wrong_phase": "That is not possible right now.",
+    "room_full": "This game is full.",
+    "deck_too_small": "Not enough cards to start this game.",
+    "room_not_found": "This game no longer exists.",
+    "load_failed": "Could not load the game. Check your connection.",
+    "not_member": "You are not part of this game."
   }
 }

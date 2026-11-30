@@ -27,6 +27,7 @@ export interface Room {
   question_id: string | null;
   paused: boolean;
   submitted_count: number;
+  round_winner_id: string | null;
   last_activity: string;
   created_at: string;
 }
