@@ -18,7 +18,7 @@ Category: primary **Games**, with subgenre **Card** (recommended); secondary **G
 
 ## 2. English (U.S.)
 
-**Subtitle (max 30):** `Cards, laughs and bad ideas`  (27, counted with Node)
+**Subtitle (max 30):** `Cards, laughs and bad ideas`  (27 characters)
 
 **Promotional text (max 170):**
 New rounds, new chaos. Gather three or more friends, each on their own phone, and see who has the funniest hand tonight.  (120 characters)
@@ -40,7 +40,7 @@ Made for the sofa, the road trip and the late-night table. No account, no sign-u
 Adults only. This game contains crude humor and suggestive themes. Play with people who will laugh along.
 
 **Keywords (max 100, comma-separated, no spaces after commas):**
-`party game,card game,friends,group,adults,multiplayer,humor,funny,cards,party,game night,laughs`  (95 characters, counted with Node)
+`party game,card game,friends,group,adults,multiplayer,humor,funny,cards,party,game night,laughs`  (95 characters)
 
 **What's New (v1.0.0):**
 First release. Create a room, invite your friends and play.
@@ -54,7 +54,7 @@ First release. Create a room, invite your friends and play.
 
 **Name:** same as chosen English name, or a Greek variant: `[GREEK NAME - user to choose]`
 
-**Υπότιτλος (max 30):** `Κάρτες, γέλια και κακές ιδέες`  (29, counted with Node)
+**Υπότιτλος (max 30):** `Κάρτες, γέλια και κακές ιδέες`  (29 characters)
 
 **Promotional text:**
 Νέοι γύροι, νέο χάος. Μαζέψτε τρεις ή περισσότερους φίλους, ο καθένας με το κινητό του, και δείτε ποιος έχει το πιο αστείο χέρι απόψε.
@@ -76,7 +76,7 @@ First release. Create a room, invite your friends and play.
 Μόνο για ενήλικες. Το παιχνίδι περιέχει χοντροκομμένο χιούμορ και υπαινικτικά θέματα. Παίξτε με ανθρώπους που θα γελάσουν μαζί σας.
 
 **Λέξεις-κλειδιά (max 100):**
-`παιχνίδι παρέας,κάρτες,φίλοι,ενήλικες,πολλοί παίκτες,χιούμορ,αστείο,βραδιά παιχνιδιού,γέλια`  (91 characters, counted with Node; limit 100 including commas, no spaces after commas)
+`παιχνίδι παρέας,κάρτες,φίλοι,ενήλικες,πολλοί παίκτες,χιούμορ,αστείο,βραδιά παιχνιδιού,γέλια`  (91 characters; limit 100 including commas, no spaces after commas)
 
 **Τι νέο υπάρχει (v1.0.0):**
 Πρώτη έκδοση. Φτιάξε δωμάτιο, κάλεσε τους φίλους σου και παίξτε.

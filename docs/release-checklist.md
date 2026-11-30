@@ -19,7 +19,7 @@ Prepared in the repo already: `eas.json`, `app.json` release fields, placeholder
 
 ## 2. Real-device check (before building)
 
-8. **[USER]** Run on real iPhones with Expo Go (or a development build) on 3 devices:
+8. **[USER]** Run on real iPhones with Expo Go on 3 devices:
    `npx expo start` and scan the QR code on each phone.
    Play one full game in English and one in Greek. Note any bugs.
 
@@ -33,7 +33,7 @@ Prepared in the repo already: `eas.json`, `app.json` release fields, placeholder
    - Encryption in transit: confirm the app only talks to the Supabase HTTPS/WSS endpoints (no plain http/ws URLs).
    Then remove the `[RETENTION ...]` and `[TO CONFIRM ...]` markers in `docs/privacy-policy.md`, or reword the policy to match what is really implemented.
 
-9. **[ASK FIRST: publishing]** Publish the privacy policy on GitHub Pages. First fill every `[bracketed placeholder]` in `docs/privacy-policy.md`. Do NOT publish the whole `/docs` folder: it also contains `docs/superpowers/` plans and specs and the listing drafts. Instead, at publish time create a dedicated folder `docs/public/` containing only a copy of the finished policy (`mkdir -p docs/public && cp docs/privacy-policy.md docs/public/privacy-policy.md`), commit it, then in the GitHub repo set Settings > Pages > deploy from branch, `/docs/public` is not selectable (Pages only offers `/` or `/docs`), so use a GitHub Actions Pages workflow that uploads `docs/public/` only, or put the copy in a separate small public repo and serve that from `/`. Check that `docs/superpowers/` and the listing drafts are not reachable on the published site. Record the final URL, e.g. `https://<user>.github.io/<repo>/privacy-policy`.
+9. **[ASK FIRST: publishing]** Publish the privacy policy on GitHub Pages. First fill every `[bracketed placeholder]` in `docs/privacy-policy.md`. Do NOT publish the whole `/docs` folder: it also contains `docs/superpowers/` plans and specs and the listing drafts. Instead, at publish time create a dedicated folder `docs/public/` containing only a copy of the finished policy (`mkdir -p docs/public && cp docs/privacy-policy.md docs/public/privacy-policy.md`), commit it. Pages only offers `/` or `/docs` for branch deploy, so set Source to GitHub Actions and use a workflow that uploads `docs/public/` only (or use a separate public repo). If the repository itself is public, `docs/superpowers/` and the listing drafts remain readable on GitHub regardless of Pages: keep the repo private, or move the policy to a separate public repo, if that matters to you. Check that `docs/superpowers/` and the listing drafts are not reachable on the published site. Record the final URL, e.g. `https://<user>.github.io/<repo>/privacy-policy`.
 10. **[USER]** Open the URL in a browser and confirm it loads without login.
 
 ## 3b. EU Digital Services Act
