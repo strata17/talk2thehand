@@ -26,14 +26,33 @@ describe('i18n', () => {
     expect(i18n.language).toBe('en');
   });
 
-  it.each(['en', 'el'])('home.create and home.join are non-empty in %s', (lng) => {
-    expect(i18n.t('home.create', { lng }).length).toBeGreaterThan(0);
-    expect(i18n.t('home.create', { lng })).not.toBe('home.create');
-    expect(i18n.t('home.join', { lng })).not.toBe('home.join');
+  const flat = (obj: Record<string, unknown>): Record<string, string> =>
+    Object.fromEntries(
+      keys(obj).map((k) => [k, k.split('.').reduce<any>((o, p) => o[p], obj) as string]),
+    );
+  const enFlat = flat(en);
+  const elFlat = flat(el);
+  // Keys whose el value may equal en / lack Greek letters.
+  // home.title: the brand name "Hand Talk Party" is intentionally not translated.
+  const BRAND_ALLOWLIST = new Set(['home.title']);
+  const placeholders = (v: string) => [...new Set(v.match(/\{\{\s*\w+\s*\}\}/g) ?? [])].sort();
+
+  it.each(Object.keys(enFlat))('%s is translated, Greek and placeholder-consistent', (key) => {
+    const e = enFlat[key];
+    const g = elFlat[key];
+    expect(typeof e).toBe('string');
+    expect(typeof g).toBe('string');
+    expect(e.trim().length).toBeGreaterThan(0);
+    expect(g.trim().length).toBeGreaterThan(0);
+    if (!BRAND_ALLOWLIST.has(key)) {
+      expect(g).not.toBe(e);
+      expect(g).toMatch(/[\u0370-\u03FF\u1F00-\u1FFF]/);
+    }
+    expect(placeholders(g)).toEqual(placeholders(e));
   });
 
-  it('el strings are Greek, not copies of en', () => {
-    expect(i18n.t('home.create', { lng: 'el' })).not.toBe(i18n.t('home.create', { lng: 'en' }));
-    expect(i18n.t('home.create', { lng: 'el' })).toMatch(/[Ͱ-Ͽ]/);
+  it.each(['en', 'el'])('i18n.t resolves home.create and home.join in %s', (lng) => {
+    expect(i18n.t('home.create', { lng })).not.toBe('home.create');
+    expect(i18n.t('home.join', { lng })).not.toBe('home.join');
   });
 });

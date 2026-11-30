@@ -48,6 +48,27 @@ describe('room codes', () => {
     expect(second).not.toBe(first);
     expect(isValidCode(second)).toBe(true);
   });
+  test('makeRoomCode works past 500 taken codes drawn from the same rng', () => {
+    const replay = seeded(11);
+    const taken = new Set<string>();
+    for (let i = 0; i < 500; i++) {
+      let c = '';
+      for (let k = 0; k < 4; k++) c += String.fromCharCode(65 + Math.floor(replay() * 26));
+      taken.add(c);
+    }
+    const c = makeRoomCode(seeded(11), taken);
+    expect(isValidCode(c)).toBe(true);
+    expect(taken.has(c)).toBe(false);
+  });
+  test('makeRoomCode with constant rng never loops forever and throws when full', () => {
+    const taken = new Set<string>();
+    for (let i = 0; i < 300; i++) taken.add(makeRoomCode(() => 0, taken));
+    expect(taken.size).toBe(300);
+    const all = new Set<string>();
+    const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    for (const a of L) for (const b of L) for (const c of L) for (const d of L) all.add(a + b + c + d);
+    expect(() => makeRoomCode(() => 0, all)).toThrow('no_codes_left');
+  });
 });
 
 describe('uniqueName', () => {
@@ -55,6 +76,18 @@ describe('uniqueName', () => {
     expect(uniqueName('Maria', [])).toBe('Maria');
     expect(uniqueName('Maria', ['Maria'])).toBe('Maria 2');
     expect(uniqueName('Maria', ['Maria', 'Maria 2'])).toBe('Maria 3');
+  });
+  test('case-insensitive', () => {
+    expect(uniqueName('Maria', ['maria'])).toBe('Maria 2');
+    expect(uniqueName('maria', ['Maria', 'Maria 2'])).toBe('maria 3');
+    expect(uniqueName('Maria', ['Maria', 'maria 2'])).toBe('Maria 3');
+  });
+  test('whitespace-trimmed and collapsed', () => {
+    expect(uniqueName('Maria', [' Maria '])).toBe('Maria 2');
+    expect(uniqueName('  Maria ', [])).toBe('Maria');
+    expect(uniqueName('Maria', ['Maria', 'Maria 2'].map((n) => ` ${n} `))).toBe('Maria 3');
+    expect(uniqueName('Maria   Lopez', ['maria lopez'])).toBe('Maria Lopez 2');
+    expect(uniqueName('Maria Lopez', ['Maria    Lopez'])).toBe('Maria Lopez 2');
   });
 });
 
@@ -68,6 +101,22 @@ describe('shuffle', () => {
     expect(a).toEqual(b);
     expect([...a].sort()).toEqual([...input].sort());
     expect(a).not.toBe(input);
+  });
+  test('exact permutation for a fixed rng sequence (Fisher-Yates, i descending)', () => {
+    const seq = [0.5, 0.2, 0.9, 0.0];
+    let k = 0;
+    const input = ['a', 'b', 'c', 'd', 'e'];
+    const out = shuffle(input, () => seq[k++]);
+    // i=4,j=2 -> a b e d c ; i=3,j=0 -> d b e a c ; i=2,j=2 -> same ; i=1,j=0 -> b d e a c
+    expect(out).toEqual(['b', 'd', 'e', 'a', 'c']);
+    expect(out).not.toEqual(input);
+  });
+  test('edge rng values stay in bounds', () => {
+    const input = ['a', 'b', 'c', 'd', 'e'];
+    expect(shuffle(input, () => 0)).toEqual(['b', 'c', 'd', 'e', 'a']);
+    expect(shuffle(input, () => 0.999999)).toEqual(input);
+    expect(shuffle(input, () => 1)).toEqual(input);
+    expect(shuffle(input, () => 1).every((x) => x !== undefined)).toBe(true);
   });
   test('empty and single', () => {
     expect(shuffle([], seeded())).toEqual([]);
@@ -166,5 +215,9 @@ describe('canPlay / winners', () => {
     expect(winners({ a: 2, b: 2, c: 1 })).toEqual(['a', 'b']);
     expect(winners({ a: 1 })).toEqual(['a']);
     expect(winners({})).toEqual([]);
+  });
+  test('winners: nobody wins at a top score of 0', () => {
+    expect(winners({ a: 0, b: 0, c: 0 })).toEqual([]);
+    expect(winners({ a: 0, b: 1 })).toEqual(['b']);
   });
 });
