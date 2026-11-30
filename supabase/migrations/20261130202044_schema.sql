@@ -1,6 +1,6 @@
--- 0001_schema: game tables.
+-- 20261130202044_schema (applied remotely as "0001_schema"): game tables.
 -- All game state is written only by the Edge Function (service role).
--- Row-level security, grants, the visibility view and realtime are in 0002_rls.
+-- Row-level security, grants, the visibility view and realtime are in 20261130202134_rls.sql.
 
 -- ---------------------------------------------------------------------------
 -- cards: public content, seeded separately

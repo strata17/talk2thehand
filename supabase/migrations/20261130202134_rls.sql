@@ -1,4 +1,4 @@
--- 0002_rls: row-level security, grants, visibility view, realtime.
+-- 20261130202134_rls (applied remotely as "0002_rls"): row-level security, grants, visibility view, realtime.
 --
 -- Model: clients (anon / authenticated) are strictly read-only. Every write
 -- goes through the Edge Function using the service role, which bypasses RLS.
