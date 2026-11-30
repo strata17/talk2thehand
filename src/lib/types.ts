@@ -54,3 +54,5 @@ export interface Submission {
   /** null until phase 'reveal' */
   player_id: string | null;
 }
+
+export type RoomError = 'load_failed' | 'not_found' | null;
