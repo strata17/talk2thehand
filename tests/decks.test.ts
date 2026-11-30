@@ -79,6 +79,64 @@ describe.each<Lang>(['en', 'el'])('deck %s', (lang) => {
     it('no entry contains a Greek letter', () => {
       expect([...deck.questions, ...deck.answers].filter((s) => GREEK.test(s))).toEqual([]);
     });
+
+    it('keeps at least 110 questions and 520 answers', () => {
+      expect(deck.questions.length).toBeGreaterThanOrEqual(110);
+      expect(deck.answers.length).toBeGreaterThanOrEqual(520);
+    });
+
+    // Many answers start with "A"/"An"/"The" and many are gerunds, so the blank
+    // must be an open noun-phrase slot: no article, determiner, number or
+    // inflection glued to it.
+    it('questions do not supply an article, determiner or suffix around a blank', () => {
+      const bad =
+        /\b(a|an|the|some|any|each|every|whole|entire|another|three|my|your|his|her|our|their|captain|pot of|stop|tried)\s+____|____(s|es|ing|ed|')\b/i;
+      expect(deck.questions.filter((q) => bad.test(q))).toEqual([]);
+    });
+
+    // Answers can be singular, plural or gerunds ("Hairy toes", "A goat",
+    // "Crying in the shower"), so no verb that must agree may follow a blank.
+    it('questions put no agreement-sensitive verb directly after a blank', () => {
+      const agrees = /____\s+(is|was|are|were|has|have|does|doesn't|isn't|wasn't|sounds|looks|seems|smells|tastes|makes)\b/i;
+      expect(deck.questions.filter((q) => agrees.test(q))).toEqual([]);
+    });
+
+    it('questions do not use a recipient slot that breaks with gerund answers', () => {
+      const recipient = /\b(hand me|leaves everything to|thanking)\s+____/i;
+      expect(deck.questions.filter((q) => recipient.test(q))).toEqual([]);
+    });
+
+    it('questions do not set a child-themed occasion', () => {
+      const childish = /\b(kids?|child(ren)?|school|teen(ager)?s?|babysit\w*|playground|prom|toddlers?|santa|bedtime|goldilocks|baby shower|petting zoo)\b/i;
+      expect(deck.questions.filter((q) => childish.test(q))).toEqual([]);
+    });
+
+    it('answers do not depict or imply children or child settings', () => {
+      const childish = /\b(kids?|child(ren)?|school|teen(ager)?s?|babysit\w*|playground|prom|toddlers?|santa|ball pit|bouncy castle|baby shower|art class)\b/i;
+      expect(deck.answers.filter((a) => childish.test(a))).toEqual([]);
+    });
+
+    it('drops cards flagged as too close to existing card-game material', () => {
+      const flagged = [
+        'Menopause',
+        'Boobs',
+        'Morning wood during a job interview',
+        'Spanking',
+        'Bondage',
+        'A foot fetish',
+        'Spooning a beanbag chair',
+        'Lactose intolerance',
+        'Your dad',
+        'My ex',
+        'Kegel exercises',
+        'A golden shower',
+        'Getting pegged',
+        'A boner that just won\'t quit',
+        'Stepping on a tiny plastic brick',
+        'A haunted talking toy',
+      ].map((s) => s.toLowerCase());
+      expect(deck.answers.filter((a) => flagged.includes(a.trim().toLowerCase()))).toEqual([]);
+    });
   }
 });
 
