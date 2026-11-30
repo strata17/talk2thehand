@@ -192,6 +192,37 @@
 - [ ] **Step 4:** `eas build --platform ios --profile production`, then `eas submit` to TestFlight; the user plays a full game from the build.
 - [ ] **Step 5:** Fill in the App Store listing (EN and EL), answer the age-rating questionnaire (18+), add screenshots, and submit for review. Expect Apple's guideline 1.2 questions only if user-generated content exists; v1 has none.
 
+
+## Task 3b: Schema hardening and bot support (added after review)
+
+**Files:**
+- Create: a new timestamped migration `supabase/migrations/<14-digit version>_hardening.sql` (apply with `apply_migration`, then name the repo file to the recorded version), `supabase/config.toml` (from `supabase init`, no secrets)
+- Modify: `supabase/tests/rls.test.sql`; `supabase/functions/game/actions.ts` and `helpers.ts` only where the schema change requires it
+- Test: `supabase/tests/rls.test.sql`, `tests/game.integration.test.ts`
+
+**Interfaces:**
+- Produces: `players.is_bot boolean not null default false`; `players.id`, `rooms.host_id`, `rooms.boss_id` no longer reference `auth.users` (bots have no auth user); composite foreign keys `(room_id, player_id) -> players(room_id, id)` on `hands` and `submissions`; `unique(room_id, round_no, shuffle_order)` on `submissions`; case-insensitive unique player name per room; revoked default privileges so new public tables/functions grant nothing to anon/authenticated; helper functions stay in `private`.
+
+- [ ] **Step 1:** Extend pgTAP tests: anon cannot select hands/players/round_submissions/cards and cannot write; `round_submissions` for lobby (phase null) and `ended` rooms; a user cannot see another room's hand; hands/submissions cannot reference a player from another room; duplicate names differing only in case are rejected; bot players can be host/boss without an auth user.
+- [ ] **Step 2:** Run against the local Postgres harness and the dev project (rolled back); expect FAIL.
+- [ ] **Step 3:** Write and apply the migration; keep RLS and privacy invariants; adjust `leaveRoom`/`joinRoom` paths for the changed foreign keys.
+- [ ] **Step 4:** Run pgTAP and the integration suite; expect PASS. Commit `feat: schema hardening and bot support`.
+
+## Task 10: Practice mode with bots (added after user request)
+
+**Files:**
+- Modify: `supabase/functions/game/actions.ts`, `helpers.ts`, `src/lib/api.ts`, `src/lib/types.ts`, `app/index.tsx`, `src/i18n/en.json`, `src/i18n/el.json`
+- Test: `tests/game.integration.test.ts`, `tests/gameHelpers.test.ts`, `tests/screens.test.tsx`, `tests/api.test.ts`
+
+**Interfaces:**
+- Consumes: Task 3b schema (`players.is_bot`), Task 4 actions, Task 8 connected-player rules (bots are always connected, never swept).
+- Produces: `createRoom({ name, language, maxRounds?, practice?: boolean })`; with `practice: true` the room gets two bot players with fixed friendly names per language; bots submit a random card from their hand as soon as a round starts (inside the same transaction as startGame/nextRound/restartRound/cancelRound), pick a random submission when they are Boss, and never count as disconnected. Home screen button "Practice with bots" / Greek equivalent. A practice room needs only one human to start (bots count towards the 3 minimum).
+
+- [ ] **Step 1:** Write failing tests: practice createRoom returns a room with 3 players (1 human, 2 bots); startGame succeeds with one human; after startGame the bots' cards are already in submissions and the human can submit; when a bot is Boss the round advances to reveal without human input; bots never get removed by the disconnect sweep; non-practice rooms are unaffected; Home shows the practice button and calls `api.createRoom` with `practice: true`.
+- [ ] **Step 2:** Run; expect FAIL.
+- [ ] **Step 3:** Implement. Bot decisions use a crypto rng; they must not reveal anything to clients beyond what a human player could see (bot submissions appear only via the anonymous view).
+- [ ] **Step 4:** Run all suites and the live integration suite; expect PASS. Commit `feat: practice mode with bots`.
+
 ## Self-review notes
 
 - Every spec section maps to a task: stack (1, 3, 4), lobby/loop (4, 7), anonymity and hand privacy (3), disconnect/host rules (8), decks and languages (5), release and App Store constraints (9), iOS only and placeholders (Global Constraints).
