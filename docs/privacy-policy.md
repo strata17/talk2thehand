@@ -38,7 +38,7 @@ We do not share data with anyone, apart from our hosting provider **Supabase**, 
 
 ## How long we keep it
 
-Rooms and their game activity are removed after a period of inactivity. Once a room is removed, the display name and activity data tied to it are deleted from our systems. Routine backups kept by our hosting provider may keep copies for a limited time before they are overwritten. [BACKUP RETENTION - user to confirm against the Supabase plan in use]
+[RETENTION - confirm against implemented cleanup job] Rooms and their game activity are removed after a period of inactivity. Once a room is removed, the display name and activity data tied to it are deleted from our systems. (Do not publish this paragraph until a cleanup job that actually deletes the rows is built and verified; see the release checklist.) Routine backups kept by our hosting provider may keep copies for a limited time before they are overwritten. [BACKUP RETENTION - user to confirm against the Supabase plan in use]
 
 ## Your choices and rights
 
@@ -46,7 +46,7 @@ Because we store no account details, we generally cannot identify a person from 
 
 ## Security
 
-Data is sent over encrypted connections. Players in a room cannot see other players' private cards, and access to room data is limited by database security rules. No system is perfectly secure, so we cannot guarantee absolute security.
+Data is sent over encrypted connections. [TO CONFIRM against the real database security rules before publishing] Players in a room cannot see other players' private cards, and access to room data is limited by database security rules. No system is perfectly secure, so we cannot guarantee absolute security.
 
 ## Changes to this policy
 

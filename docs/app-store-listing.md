@@ -6,7 +6,7 @@ All text below is original. It does not copy wording, card text or branding from
 
 Pick one and **verify it is available in App Store Connect and not a trademark conflict** before creating the app record (max 30 characters). The user must choose.
 
-1. Palm Pilots Party
+1. Fingers Crossed Party
 2. Hold Up Hands
 3. Raise Your Hand Party
 4. Five Fingers of Fate

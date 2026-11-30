@@ -25,6 +25,11 @@ Prepared in the repo already: `eas.json`, `app.json` release fields, placeholder
 
 ## 3. Privacy policy hosting
 
+8a. **[CLAUDE / USER] Pre-publish verification (blocks step 9).** The policy makes claims that must be true:
+   - Retention: build and verify a cleanup job (e.g. scheduled Supabase job) that actually DELETES expired rooms and their player/game rows, not just stops the room code working. Verify by creating a room, letting it expire (or shortening the window in a test project) and querying the tables.
+   - Privacy of hands and room data: verify against the real RLS policies that a player cannot read other players' private cards or rooms they are not in (test with two anonymous users).
+   Then remove the `[RETENTION ...]` and `[TO CONFIRM ...]` markers in `docs/privacy-policy.md`, or reword the policy to match what is really implemented.
+
 9. **[ASK FIRST: publishing]** Publish `docs/privacy-policy.md` on GitHub Pages. First fill every `[bracketed placeholder]` in it. Then in the GitHub repo: Settings > Pages > deploy from branch, folder `/docs` (or copy the file to a dedicated public repo). Record the final URL, e.g. `https://<user>.github.io/<repo>/privacy-policy`.
 10. **[USER]** Open the URL in a browser and confirm it loads without login.
 
