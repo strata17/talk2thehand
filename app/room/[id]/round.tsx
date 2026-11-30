@@ -9,6 +9,7 @@ import { useLeave, useRoomNav } from '@/lib/useRoomNav';
 import { confirmEndGame, errorMessage } from '@/lib/errors';
 import { roomGate } from '@/components/RoomGate';
 import type { HandCard, Player, Room, Submission } from '@/lib/types';
+import { fillBlank } from '@/lib/text';
 import { Card } from '@/components/Card';
 import { Banner, Button, Heading, Muted, Screen } from '@/components/ui';
 import { colors, spacing } from '@/theme';
@@ -18,10 +19,10 @@ export default function Round() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { room, players, hand, submissions, me, loading, error } = useRoom(id);
   const question = useQuestion(room?.question_id);
-  const leave = useLeave(id);
+  const { leave, leaving } = useLeave(id);
   useRoomNav(id, room, 'round');
 
-  const gate = roomGate({ room, me, loading, error, loadingLabel: t('round.loading') });
+  const gate = roomGate({ room, me, loading, error, loadingLabel: t('round.loading'), leaving });
   if (gate || !room) return gate;
   return (
     <RoundBody
@@ -32,6 +33,7 @@ export default function Round() {
       me={me}
       question={question}
       leave={leave}
+      leaving={leaving}
     />
   );
 }
@@ -44,9 +46,10 @@ interface BodyProps {
   me: Player | null;
   question: string | null;
   leave: () => void;
+  leaving: boolean;
 }
 
-function RoundBody({ room, players, hand, submissions, me, question, leave }: BodyProps) {
+function RoundBody({ room, players, hand, submissions, me, question, leave, leaving }: BodyProps) {
   const { t } = useTranslation();
   const [selected, setSelected] = useState<string | null>(null);
   const [pickedAnswer, setPickedAnswer] = useState<string | null>(null);
@@ -59,6 +62,14 @@ function RoundBody({ room, players, hand, submissions, me, question, leave }: Bo
     setPickedAnswer(null);
     setError(null);
   }, [room.round_no]);
+
+  // A selection only counts while it still exists and we are judging; otherwise it is dropped.
+  const pickValid =
+    pickedAnswer !== null && room.phase === 'judging' && submissions.some((s) => s.id === pickedAnswer);
+  useEffect(() => {
+    if (pickedAnswer !== null && !pickValid) setPickedAnswer(null);
+  }, [pickedAnswer, pickValid]);
+  const picked = pickValid ? pickedAnswer : null;
 
   const winnerId = room.phase === 'reveal' ? room.round_winner_id : null;
   const isBoss = !!me && me.id === room.boss_id;
@@ -94,15 +105,21 @@ function RoundBody({ room, players, hand, submissions, me, question, leave }: Bo
     );
 
   const winnerName = winnerId ? nameOf(winnerId) : undefined;
+  const isFinalRound = room.round_no >= room.max_rounds;
+  // Reveal: show the winning answer filled into the question. Mid-sentence lowercasing is a
+  // Greek-text rule; English answers keep their capitals (names, "I").
+  const winningAnswer = reveal && winnerId ? ordered.find((s) => s.player_id === winnerId)?.card_text : undefined;
+  const questionText =
+    question && winningAnswer && room.language === 'el' ? fillBlank(question, winningAnswer) : question;
 
   return (
     <Screen>
       <Heading>{t('round.title', { n: room.round_no })}</Heading>
 
-      {room.paused ? <Banner testID="paused-banner" text={t('round.waiting_players')} /> : null}
+      {room.paused ? <Banner tone="info" testID="paused-banner" text={t('round.waiting_players')} /> : null}
       {error ? <Banner text={error} /> : null}
 
-      <Card variant="question" text={question ?? '...'} testID="question-card" />
+      <Card variant="question" text={questionText ?? '...'} testID="question-card" />
 
       {isBoss ? <Banner tone="good" text={t('round.you_are_boss')} /> : null}
 
@@ -156,7 +173,7 @@ function RoundBody({ room, players, hand, submissions, me, question, leave }: Bo
                 // Names appear only after the Boss picked (phase 'reveal').
                 caption={reveal ? nameOf(s.player_id) : undefined}
                 highlighted={isWinner}
-                selected={phase === 'judging' && pickedAnswer === s.id}
+                selected={phase === 'judging' && picked === s.id}
                 onPress={phase === 'judging' && isBoss ? () => setPickedAnswer(s.id) : undefined}
               />
             );
@@ -168,15 +185,15 @@ function RoundBody({ room, players, hand, submissions, me, question, leave }: Bo
         <Button
           testID="confirm-pick-button"
           label={t('round.confirm_pick')}
-          onPress={() => pickedAnswer && act(() => api.pickWinner(room.id, pickedAnswer))}
-          disabled={!pickedAnswer || busy}
+          onPress={() => picked && act(() => api.pickWinner(room.id, picked))}
+          disabled={!picked || busy}
         />
       ) : null}
 
       {reveal && (isBoss || isHost) ? (
         <Button
           testID="next-round-button"
-          label={t('results.next_round')}
+          label={isFinalRound ? t('results.finish_game') : t('results.next_round')}
           onPress={() => act(() => api.nextRound(room.id))}
           disabled={busy}
         />
@@ -188,9 +205,10 @@ function RoundBody({ room, players, hand, submissions, me, question, leave }: Bo
           variant="ghost"
           label={t('round.end_game')}
           onPress={() => confirmEndGame(() => act(() => api.endGame(room.id)))}
+          disabled={busy}
         />
       ) : null}
-      <Button testID="leave-button" variant="ghost" label={t('lobby.leave')} onPress={leave} />
+      <Button testID="leave-button" variant="ghost" label={t('lobby.leave')} onPress={leave} disabled={leaving} />
       <Text style={styles.footer}>{t('round.round_of', { n: room.round_no, max: room.max_rounds })}</Text>
     </Screen>
   );

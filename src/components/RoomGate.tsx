@@ -25,6 +25,8 @@ export function roomGate(s: {
   loading: boolean;
   error: RoomError;
   loadingLabel: string;
+  /** True while the user is leaving: the not-a-member state is expected, not an error. */
+  leaving?: boolean;
 }) {
   if (!s.room) {
     if (s.error === 'not_found') return <ErrorScreen messageKey="errors.room_not_found" />;
@@ -35,6 +37,6 @@ export function roomGate(s: {
       </Screen>
     );
   }
-  if (!s.loading && !s.me) return <ErrorScreen messageKey="errors.not_member" />;
+  if (!s.loading && !s.me && !s.leaving) return <ErrorScreen messageKey="errors.not_member" />;
   return null;
 }

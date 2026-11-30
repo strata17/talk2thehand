@@ -6,16 +6,11 @@ import i18n from '@/i18n';
 import { api } from '@/lib/api';
 import type { Language } from '@/lib/types';
 import { normalizeCode } from '../supabase/functions/_shared/engine';
+import { errorMessage } from '@/lib/errors';
 import { Banner, Button, Screen } from '@/components/ui';
 import { colors, font, radius, spacing } from '@/theme';
 
 const ROUND_CHOICES = [5, 10, 15, 20];
-const KNOWN_ERRORS = ['unknown_code', 'game_in_progress', 'network_error'];
-
-function errorKey(e: unknown): string {
-  const code = (e as { code?: string } | null)?.code;
-  return code && KNOWN_ERRORS.includes(code) ? `errors.${code}` : 'errors.generic';
-}
 
 export default function Home() {
   const { t } = useTranslation();
@@ -34,7 +29,7 @@ export default function Home() {
     try {
       await fn();
     } catch (e) {
-      setError(t(errorKey(e)));
+      setError(errorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -60,10 +55,9 @@ export default function Home() {
     });
   };
 
-  const pickLanguage = (l: Language) => {
-    setLanguage(l);
-    i18n.changeLanguage(l);
-  };
+  // Room language (Create only) and UI language are independent: the room language picks the
+  // card deck for everyone, the UI toggle only switches this device's interface language.
+  const uiLang: Language = i18n.language === 'el' ? 'el' : 'en';
 
   return (
     <Screen>
@@ -72,6 +66,17 @@ export default function Home() {
           {t('home.title')}
         </Text>
         <Text style={styles.tagline}>{t('home.tagline')}</Text>
+        <View style={styles.chips}>
+          {(['en', 'el'] as Language[]).map((l) => (
+            <Chip
+              key={l}
+              testID={`ui-lang-${l}`}
+              label={l.toUpperCase()}
+              active={uiLang === l}
+              onPress={() => i18n.changeLanguage(l)}
+            />
+          ))}
+        </View>
       </View>
 
       <TextInput
@@ -95,7 +100,7 @@ export default function Home() {
             testID={`lang-${l}`}
             label={t(`home.language_${l}`)}
             active={language === l}
-            onPress={() => pickLanguage(l)}
+            onPress={() => setLanguage(l)}
           />
         ))}
       </View>

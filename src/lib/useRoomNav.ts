@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
 import type { Room } from '@/lib/types';
 import { api } from '@/lib/api';
@@ -17,10 +17,19 @@ export function useRoomNav(roomId: string, room: Room | null, current: Screen) {
   }, [target, current, roomId, router]);
 }
 
-/** Leaves the room (best effort) and returns Home. */
+/**
+ * Leaves the room (best effort) and returns Home. `leaving` lets the screen
+ * suppress the "not a member" gate (the players realtime event arrives before
+ * navigation); the in-flight guard ignores double taps.
+ */
 export function useLeave(roomId: string) {
   const router = useRouter();
-  return async () => {
+  const inFlight = useRef(false);
+  const [leaving, setLeaving] = useState(false);
+  const leave = async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setLeaving(true);
     try {
       await api.leaveRoom(roomId);
     } catch {
@@ -28,4 +37,5 @@ export function useLeave(roomId: string) {
     }
     router.replace('/');
   };
+  return { leave, leaving };
 }

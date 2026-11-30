@@ -6,17 +6,17 @@ import { useLeave, useRoomNav } from '@/lib/useRoomNav';
 import { roomGate } from '@/components/RoomGate';
 import { winners } from '../../../supabase/functions/_shared/engine';
 import { PlayerRow } from '@/components/Card';
-import { Button, Heading, Screen } from '@/components/ui';
+import { Button, Heading, Muted, Screen } from '@/components/ui';
 import { colors, font } from '@/theme';
 
 export default function Results() {
   const { t } = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { room, players, me, loading, error } = useRoom(id);
-  const leave = useLeave(id);
+  const { leave, leaving } = useLeave(id);
   useRoomNav(id, room, 'results');
 
-  const gate = roomGate({ room, me, loading, error, loadingLabel: t('round.loading') });
+  const gate = roomGate({ room, me, loading, error, loadingLabel: t('round.loading'), leaving });
   if (gate || !room) return gate;
 
   const winnerIds = new Set(winners(Object.fromEntries(players.map((p) => [p.id, p.score]))));
@@ -25,6 +25,7 @@ export default function Results() {
   return (
     <Screen>
       <Heading>{t('results.game_over')}</Heading>
+      {winnerIds.size === 0 ? <Muted testID="no-winner">{t('results.no_winner')}</Muted> : null}
       <Text style={styles.sub}>{t('results.scores')}</Text>
       {sorted.map((p) => (
         <PlayerRow

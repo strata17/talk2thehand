@@ -37,7 +37,7 @@ import Lobby from '../app/room/[id]/lobby';
 import Round from '../app/room/[id]/round';
 import Results from '../app/room/[id]/results';
 import { Card, PlayerRow } from '@/components/Card';
-import { t } from '@/i18n';
+import i18n, { t } from '@/i18n';
 
 const mockedApi = api as jest.Mocked<typeof api>;
 const mockUseRoom = useRoom as jest.Mock;
@@ -506,5 +506,223 @@ describe('Greek text (Review Focus 6)', () => {
       expect(n.props.adjustsFontSizeToFit).toBe(true);
       expect(n.props.numberOfLines).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('Minor findings (M6/M7)', () => {
+  const sub = (id: string, text: string, order: number, player: string | null = null) => ({
+    id,
+    room_id: 'room1',
+    card_text: text,
+    shuffle_order: order,
+    player_id: player,
+  });
+
+  describe('RoomGate while leaving', () => {
+    it('does not flash "not a member" when the players event removes me before navigation', async () => {
+      let release: () => void = () => {};
+      mockedApi.leaveRoom.mockImplementation(() => new Promise<void>((res) => { release = res; }));
+      setRoom();
+      const { rerender } = await render(<Lobby />);
+      await fireEvent.press(screen.getByTestId('leave-button'));
+      // the players realtime event arrives while leaveRoom is still in flight
+      setRoom({ me: null, players: [P2, P3] });
+      await rerender(<Lobby />);
+      expect(screen.queryByText(t('errors.not_member'))).toBeNull();
+      await act(async () => release());
+    });
+
+    it('still shows "not a member" when not leaving', async () => {
+      setRoom({ me: null });
+      await render(<Lobby />);
+      expect(screen.getByText(t('errors.not_member'))).toBeTruthy();
+    });
+
+    it('Lobby Leave is guarded against double taps', async () => {
+      let release: () => void = () => {};
+      mockedApi.leaveRoom.mockImplementation(() => new Promise<void>((res) => { release = res; }));
+      setRoom();
+      await render(<Lobby />);
+      await fireEvent.press(screen.getByTestId('leave-button'));
+      await fireEvent.press(screen.getByTestId('leave-button'));
+      expect(mockedApi.leaveRoom).toHaveBeenCalledTimes(1);
+      await act(async () => release());
+    });
+  });
+
+  describe('Round', () => {
+    const judging = { ...playing, boss_id: 'p1', phase: 'judging', submitted_count: 2 };
+    const confirmDisabled = () => screen.getByTestId('confirm-pick-button').props.accessibilityState.disabled;
+
+    it('clears the picked answer when that submission disappears', async () => {
+      setRoom({ room: judging, submissions: [sub('s1', 'A', 0), sub('s2', 'B', 1)] });
+      const { rerender } = await render(<Round />);
+      await fireEvent.press(screen.getByTestId('answer-0'));
+      expect(confirmDisabled()).toBe(false);
+      setRoom({ room: judging, submissions: [sub('s9', 'C', 0), sub('s2', 'B', 1)] });
+      await rerender(<Round />);
+      expect(confirmDisabled()).toBe(true);
+      // and it does not come back if the old id reappears
+      setRoom({ room: judging, submissions: [sub('s1', 'A', 0), sub('s2', 'B', 1)] });
+      await rerender(<Round />);
+      expect(confirmDisabled()).toBe(true);
+    });
+
+    it('clears the picked answer when the phase leaves judging', async () => {
+      const subs = [sub('s1', 'A', 0), sub('s2', 'B', 1)];
+      setRoom({ room: judging, submissions: subs });
+      const { rerender } = await render(<Round />);
+      await fireEvent.press(screen.getByTestId('answer-0'));
+      setRoom({ room: { ...judging, phase: 'reveal', round_winner_id: null }, submissions: subs });
+      await rerender(<Round />);
+      setRoom({ room: judging, submissions: subs });
+      await rerender(<Round />);
+      expect(confirmDisabled()).toBe(true);
+    });
+
+    it('End game is disabled while an action is in flight', async () => {
+      let release: () => void = () => {};
+      mockedApi.pickWinner.mockImplementation(() => new Promise<void>((res) => { release = res; }));
+      setRoom({ room: judging, submissions: [sub('s1', 'A', 0)] });
+      await render(<Round />);
+      expect(screen.getByTestId('end-game-button').props.accessibilityState.disabled).toBe(false);
+      await fireEvent.press(screen.getByTestId('answer-0'));
+      await fireEvent.press(screen.getByTestId('confirm-pick-button'));
+      expect(screen.getByTestId('end-game-button').props.accessibilityState.disabled).toBe(true);
+      await act(async () => release());
+      await waitFor(() =>
+        expect(screen.getByTestId('end-game-button').props.accessibilityState.disabled).toBe(false),
+      );
+    });
+
+    it('non-Boss, non-host has no Next round button at reveal', async () => {
+      setRoom({
+        room: { ...playing, boss_id: 'p2', phase: 'reveal', round_winner_id: 'p3' },
+        me: P3,
+        submissions: [sub('s1', 'A', 0, 'p3')],
+      });
+      await render(<Round />);
+      expect(screen.queryByTestId('next-round-button')).toBeNull();
+    });
+
+    it('the final round offers "See results" instead of "Next round"', async () => {
+      const reveal = { ...playing, boss_id: 'p1', phase: 'reveal', round_winner_id: null, max_rounds: 10 };
+      setRoom({ room: { ...reveal, round_no: 9 }, submissions: [] });
+      const { rerender } = await render(<Round />);
+      expect(screen.getByText(t('results.next_round'))).toBeTruthy();
+      setRoom({ room: { ...reveal, round_no: 10 }, submissions: [] });
+      await rerender(<Round />);
+      expect(screen.getByText(t('results.finish_game'))).toBeTruthy();
+      expect(screen.queryByText(t('results.next_round'))).toBeNull();
+    });
+
+    it('mounts at status ended without crashing and heads to results', async () => {
+      setRoom({ room: { ...playing, status: 'ended', phase: null } });
+      await render(<Round />);
+      expect(screen.getByTestId('question-card')).toBeTruthy();
+      expect(screen.queryByTestId('submit-button')).toBeNull();
+      expect(screen.queryByTestId('next-round-button')).toBeNull();
+      expect(mockReplace).toHaveBeenCalledWith('/room/room1/results');
+    });
+
+    it('Greek reveal fills the winning answer into the question, lowercased mid-sentence', async () => {
+      mockUseQuestion.mockReturnValue('Η γιαγιά μου επιμένει ότι όλα θεραπεύονται με ____.');
+      setRoom({
+        room: { ...playing, language: 'el', boss_id: 'p1', phase: 'reveal', round_winner_id: 'p3' },
+        submissions: [sub('s1', 'Άλλο', 0, 'p2'), sub('s2', 'Ένα ταψί', 1, 'p3')],
+      });
+      await render(<Round />);
+      expect(screen.getByText('Η γιαγιά μου επιμένει ότι όλα θεραπεύονται με ένα ταψί.')).toBeTruthy();
+    });
+
+    it('error banners use the danger color', async () => {
+      mockedApi.submitCard.mockRejectedValue({ code: 'not_in_hand' });
+      setRoom({ room: playing, hand: hand8 });
+      await render(<Round />);
+      await fireEvent.press(screen.getByTestId('hand-card-0'));
+      await fireEvent.press(screen.getByTestId('submit-button'));
+      const text = await screen.findByText(t('errors.not_in_hand'));
+      expect(JSON.stringify(text.parent?.props.style)).toContain('#ff6b6b');
+    });
+  });
+
+  describe('Results', () => {
+    it('shows a no-winner message and no winner badges when nobody scored', async () => {
+      setRoom({ room: { ...playing, status: 'ended', phase: null } });
+      await render(<Results />);
+      expect(screen.getByText(t('results.no_winner'))).toBeTruthy();
+      expect(screen.queryAllByTestId(/^winner-badge-/)).toHaveLength(0);
+    });
+
+    it('has no no-winner message when someone won, and mounting at ended does not redirect', async () => {
+      setRoom({
+        room: { ...playing, status: 'ended', phase: null },
+        players: [mkPlayer('p1', 'Alice', 0, 2), P2, P3],
+      });
+      await render(<Results />);
+      expect(screen.queryByText(t('results.no_winner'))).toBeNull();
+      expect(screen.getByTestId('winner-badge-p1')).toBeTruthy();
+      expect(mockReplace).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Lobby', () => {
+    it('End game: confirm required; cancel does nothing, confirm ends the game', async () => {
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+      mockedApi.endGame.mockResolvedValue(undefined);
+      setRoom();
+      await render(<Lobby />);
+      await fireEvent.press(screen.getByTestId('end-game-button'));
+      expect(alert).toHaveBeenCalledTimes(1);
+      expect(mockedApi.endGame).not.toHaveBeenCalled();
+      const buttons = alert.mock.calls[0][2]!;
+      buttons.find((b) => b.style === 'cancel')!.onPress?.();
+      expect(mockedApi.endGame).not.toHaveBeenCalled();
+      await act(async () => {
+        buttons.find((b) => b.style === 'destructive')!.onPress!();
+      });
+      expect(mockedApi.endGame).toHaveBeenCalledWith('room1');
+      alert.mockRestore();
+    });
+
+    it('interpolates the minimum player count in en and el', async () => {
+      setRoom({ players: [P1, P2] });
+      await render(<Lobby />);
+      expect(screen.getByText(t('lobby.min_players', { count: 3 }))).toBeTruthy();
+      expect(t('lobby.min_players', { count: 3 })).toContain('3');
+      expect(t('lobby.min_players', { count: 3, lng: 'el' })).toContain('3');
+      expect(t('lobby.min_players', { count: 3, lng: 'el' })).not.toContain('{{');
+    });
+  });
+
+  describe('Home language controls', () => {
+    afterEach(async () => {
+      await i18n.changeLanguage('en');
+    });
+
+    it('the UI toggle switches the interface language but not the room language', async () => {
+      mockedApi.createRoom.mockResolvedValue({ code: 'WXYZ', roomId: 'r2' });
+      await render(<Home />);
+      await fireEvent.press(screen.getByTestId('ui-lang-el'));
+      expect(screen.getByText(t('home.create', { lng: 'el' }))).toBeTruthy();
+      await fireEvent.changeText(screen.getByPlaceholderText(t('home.name_placeholder', { lng: 'el' })), 'Maria');
+      await fireEvent.press(screen.getByTestId('create-button'));
+      await waitFor(() => expect(mockedApi.createRoom).toHaveBeenCalledWith('Maria', 'en', 10));
+    });
+
+    it('choosing the room language does not change the interface language', async () => {
+      await render(<Home />);
+      await fireEvent.press(screen.getByTestId('lang-el'));
+      expect(screen.getByText(t('home.create', { lng: 'en' }))).toBeTruthy();
+    });
+
+    it('auth_error from the API is shown with its own message', async () => {
+      mockedApi.joinRoom.mockRejectedValue({ code: 'auth_error' });
+      await render(<Home />);
+      await fireEvent.changeText(screen.getByPlaceholderText(t('home.name_placeholder')), 'Maria');
+      await fireEvent.changeText(screen.getByPlaceholderText(t('home.code_placeholder')), 'abcd');
+      await fireEvent.press(screen.getByTestId('join-button'));
+      expect(await screen.findByText(t('errors.auth_error'))).toBeTruthy();
+    });
   });
 });
