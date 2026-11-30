@@ -28,14 +28,22 @@ Prepared in the repo already: `eas.json`, `app.json` release fields, placeholder
 8a. **[CLAUDE / USER] Pre-publish verification (blocks step 9).** The policy makes claims that must be true:
    - Retention: build and verify a cleanup job (e.g. scheduled Supabase job) that actually DELETES expired rooms and their player/game rows, not just stops the room code working. Verify by creating a room, letting it expire (or shortening the window in a test project) and querying the tables.
    - Privacy of hands and room data: verify against the real RLS policies that a player cannot read other players' private cards or rooms they are not in (test with two anonymous users).
+   - Leaving a room and closing the app really stops further data being added (no background writes or presence pings after leave/close).
+   - Region: confirm in the Supabase dashboard that the project is in eu-central-1 (the policy states EU storage in Frankfurt).
+   - Encryption in transit: confirm the app only talks to the Supabase HTTPS/WSS endpoints (no plain http/ws URLs).
    Then remove the `[RETENTION ...]` and `[TO CONFIRM ...]` markers in `docs/privacy-policy.md`, or reword the policy to match what is really implemented.
 
-9. **[ASK FIRST: publishing]** Publish `docs/privacy-policy.md` on GitHub Pages. First fill every `[bracketed placeholder]` in it. Then in the GitHub repo: Settings > Pages > deploy from branch, folder `/docs` (or copy the file to a dedicated public repo). Record the final URL, e.g. `https://<user>.github.io/<repo>/privacy-policy`.
+9. **[ASK FIRST: publishing]** Publish the privacy policy on GitHub Pages. First fill every `[bracketed placeholder]` in `docs/privacy-policy.md`. Do NOT publish the whole `/docs` folder: it also contains `docs/superpowers/` plans and specs and the listing drafts. Instead, at publish time create a dedicated folder `docs/public/` containing only a copy of the finished policy (`mkdir -p docs/public && cp docs/privacy-policy.md docs/public/privacy-policy.md`), commit it, then in the GitHub repo set Settings > Pages > deploy from branch, `/docs/public` is not selectable (Pages only offers `/` or `/docs`), so use a GitHub Actions Pages workflow that uploads `docs/public/` only, or put the copy in a separate small public repo and serve that from `/`. Check that `docs/superpowers/` and the listing drafts are not reachable on the published site. Record the final URL, e.g. `https://<user>.github.io/<repo>/privacy-policy`.
 10. **[USER]** Open the URL in a browser and confirm it loads without login.
+
+## 3b. EU Digital Services Act
+
+9a. **[USER]** Because the app is distributed in Greece and the EU, complete the Digital Services Act trader-status declaration in App Store Connect (Business / Agreements, Tax and Banking, or the app's distribution settings, wherever Apple currently places it): declare whether you act as a trader, and if so provide the contact details Apple requires (they can be shown on the EU product page). Without it the app may be unavailable in the EU storefronts. Verify the current wording in App Store Connect.
 
 ## 4. Update the app config
 
 11. **[CLAUDE, after steps 0 and 7]** Edit `app.json`: set `expo.name`, `expo.ios.bundleIdentifier` to the final values (keep `version` `1.0.0`). Edit `eas.json` `submit.production.ios`: `appleId`, `ascAppId`, `appleTeamId`. `assets/locales/*.json` `CFBundleDisplayName` should match the final name (add a Greek display name if wanted).
+    **TODO before submission:** `assets/locales/el.json` currently has the same English `CFBundleDisplayName` as `en.json` as a placeholder. Localize the Greek display name (or consciously keep it the same).
 12. **[CLAUDE]** Replace the placeholder art (`assets/images/icon.png`, `splash-icon.png`) with final artwork if available. Icon must be 1024x1024 PNG with no transparency.
 13. **[CLAUDE]** Put the real Supabase URL and anon key into the production environment (EAS environment variables or secrets; never commit service-role keys): `eas env:create --environment production` (the anon key is public by design, the service-role key must never be in the app).
 
