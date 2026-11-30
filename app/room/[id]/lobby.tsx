@@ -7,7 +7,7 @@ import { useRoom } from '@/lib/useRoom';
 import { useLeave, useRoomNav } from '@/lib/useRoomNav';
 import { confirmEndGame, errorMessage } from '@/lib/errors';
 import { roomGate } from '@/components/RoomGate';
-import { canPlay } from '../../../supabase/functions/_shared/engine';
+import { MIN_PLAYERS, canPlay } from '@/lib/rules';
 import { PlayerRow } from '@/components/Card';
 import { Banner, Button, Heading, Muted, Screen } from '@/components/ui';
 import { colors, font, spacing } from '@/theme';
@@ -16,12 +16,12 @@ export default function Lobby() {
   const { t } = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { room, players, me, loading, error: roomError } = useRoom(id);
-  const leave = useLeave(id);
+  const { leave, leaving } = useLeave(id);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   useRoomNav(id, room, 'lobby');
 
-  const gate = roomGate({ room, me, loading, error: roomError, loadingLabel: t('round.loading') });
+  const gate = roomGate({ room, me, loading, error: roomError, loadingLabel: t('round.loading'), leaving });
   if (gate || !room) return gate;
 
   const isHost = !!me && me.id === room.host_id;
@@ -75,19 +75,20 @@ export default function Lobby() {
 
       {isHost ? (
         <>
-          {!enough ? <Muted>{t('lobby.min_players')}</Muted> : null}
+          {!enough ? <Muted>{t('lobby.min_players', { count: MIN_PLAYERS })}</Muted> : null}
           <Button testID="start-button" label={t('lobby.start')} onPress={start} disabled={!enough || busy} />
           <Button
             testID="end-game-button"
             variant="ghost"
             label={t('lobby.end_game')}
             onPress={() => confirmEndGame(() => run(() => api.endGame(room.id)))}
+            disabled={busy}
           />
         </>
       ) : (
         <Muted>{t('lobby.waiting_host')}</Muted>
       )}
-      <Button testID="leave-button" variant="ghost" label={t('lobby.leave')} onPress={leave} />
+      <Button testID="leave-button" variant="ghost" label={t('lobby.leave')} onPress={leave} disabled={leaving} />
     </Screen>
   );
 }

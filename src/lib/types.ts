@@ -9,6 +9,7 @@ export type GameErrorCode =
   | 'not_host'
   | 'not_enough_players'
   | 'network_error'
+  | 'auth_error'
   | 'unknown_error';
 
 export type RoomStatus = 'lobby' | 'playing' | 'ended';

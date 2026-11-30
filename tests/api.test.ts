@@ -1,4 +1,5 @@
 import { api, GameError } from '@/lib/api';
+import { ensureSession } from '@/lib/supabase';
 
 jest.mock('@/lib/supabase', () => ({
   ensureSession: jest.fn(async () => 'tok123'),
@@ -84,5 +85,41 @@ describe('api', () => {
       { action: 'submitCard', roomId: 'r', cardId: 'c' },
       { action: 'pickWinner', roomId: 'r', submissionId: 's' },
     ]);
+  });
+
+  it('ensureSession failure -> auth_error (not network_error) and no request is sent', async () => {
+    (ensureSession as jest.Mock).mockRejectedValueOnce(new Error('refresh failed'));
+    await expect(api.heartbeat('r1')).rejects.toMatchObject({ code: 'auth_error' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  describe('2xx with a non-JSON body', () => {
+    const bad = () => ({
+      ok: true,
+      status: 200,
+      json: async () => {
+        throw new SyntaxError('Unexpected token <');
+      },
+    });
+
+    it.each([
+      ['createRoom', () => api.createRoom('Al', 'en', 5)],
+      ['joinRoom', () => api.joinRoom('ABCD', 'Bob')],
+      ['endGame', () => api.endGame('r1')],
+      ['nextRound', () => api.nextRound('r1')],
+    ])('%s throws unknown_error', async (_n, fn) => {
+      fetchMock.mockResolvedValue(bad());
+      await expect(fn()).rejects.toMatchObject({ code: 'unknown_error' });
+    });
+
+    it('a JSON null body is rejected for data actions too', async () => {
+      fetchMock.mockResolvedValue(res(200, null));
+      await expect(api.joinRoom('ABCD', 'Bob')).rejects.toMatchObject({ code: 'unknown_error' });
+    });
+
+    it('void actions tolerate an empty 2xx body', async () => {
+      fetchMock.mockResolvedValue(bad());
+      await expect(api.startGame('r1')).resolves.toBeNull();
+    });
   });
 });

@@ -1,18 +1,22 @@
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, font, radius, spacing } from '@/theme';
 
 export function Screen({ children }: { children: ReactNode }) {
   return (
     <SafeAreaView style={styles.screen}>
-      <ScrollView
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        {children}
-      </ScrollView>
+      {/* iOS: shrink the scroll area above the keyboard so inputs/buttons stay reachable (iPhone SE). */}
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          showsVerticalScrollIndicator={false}
+        >
+          {children}
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -25,7 +29,7 @@ export function Button({
   testID,
 }: {
   label: string;
-  onPress: () => void;
+  onPress: () => unknown;
   disabled?: boolean;
   variant?: 'primary' | 'ghost';
   testID?: string;
@@ -36,7 +40,10 @@ export function Button({
       accessibilityRole="button"
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
-      onPress={onPress}
+      // Fire and forget: never hand a handler's promise back to the Pressable.
+      onPress={() => {
+        void onPress();
+      }}
       style={({ pressed }) => [
         styles.button,
         variant === 'ghost' && styles.ghost,
@@ -56,19 +63,22 @@ export function Button({
   );
 }
 
+const BANNER_BG = { error: colors.danger, info: colors.accent, good: colors.success } as const;
+
 export function Banner({
   text,
-  tone = 'warn',
+  tone = 'error',
   testID,
 }: {
   text: string;
-  tone?: 'warn' | 'good';
+  /** error: red (default); info: neutral notice; good: success. */
+  tone?: 'error' | 'info' | 'good';
   testID?: string;
 }) {
   return (
     <View
       testID={testID}
-      style={[styles.banner, { backgroundColor: tone === 'warn' ? colors.accent : colors.success }]}
+      style={[styles.banner, { backgroundColor: BANNER_BG[tone] }]}
     >
       <Text style={styles.bannerText}>{text}</Text>
     </View>
@@ -93,6 +103,7 @@ export function Muted({ children, testID }: { children: string; testID?: string 
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
+  flex: { flex: 1 },
   content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl },
   button: {
     backgroundColor: colors.accent,

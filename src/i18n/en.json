@@ -6,7 +6,7 @@
     "create": "Create game",
     "join": "Join game",
     "code_placeholder": "Room code",
-    "language": "Language",
+    "language": "Game language",
     "rounds": "Rounds",
     "name_required": "Enter your name first.",
     "code_required": "Enter the 4-letter room code.",
@@ -18,14 +18,12 @@
     "title": "Lobby",
     "room_code": "Room code",
     "players": "Players",
-    "waiting": "Waiting for players...",
     "start": "Start game",
     "leave": "Leave",
     "host": "Host",
-    "min_players": "Need at least 3 players",
+    "min_players": "Need at least {{count}} players",
     "waiting_host": "Waiting for the host to start...",
-    "end_game": "End game",
-    "you": "You"
+    "end_game": "End game"
   },
   "round": {
     "title": "Round {{n}}",
@@ -35,11 +33,8 @@
     "submit": "Submit",
     "submitted": "Submitted. Waiting for others...",
     "pick_winner": "Pick the winner",
-    "your_hand": "Your hand",
     "waiting_count": "{{done}} of {{total}} answers in",
     "waiting_players": "Waiting for players",
-    "boss_waiting": "Waiting for answers...",
-    "answers": "Answers",
     "end_game": "End game",
     "round_of": "Round {{n}} of {{max}}",
     "loading": "Loading...",
@@ -49,16 +44,15 @@
     "cancel": "Cancel"
   },
   "results": {
-    "title": "Results",
     "winner": "{{name}} wins the round!",
     "scores": "Scores",
     "next_round": "Next round",
+    "finish_game": "See results",
+    "no_winner": "Nobody scored, so there is no winner.",
     "play_again": "Play again",
     "back_home": "Back to home",
     "winner_badge": "Winner",
-    "points": "pts",
-    "game_over": "Game over",
-    "winners": "Winners"
+    "game_over": "Game over"
   },
   "errors": {
     "generic": "Something went wrong. Please try again.",
@@ -70,6 +64,7 @@
     "not_host": "Only the host can do that.",
     "not_enough_players": "Not enough players to start.",
     "network_error": "Network problem. Check your connection and try again.",
+    "auth_error": "Could not sign in. Check your connection and try again.",
     "unknown_error": "Something went wrong. Please try again.",
     "unauthorized": "Your session expired. Please restart the app.",
     "bad_request": "That request was not valid.",
