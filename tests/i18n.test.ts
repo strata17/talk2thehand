@@ -34,7 +34,9 @@ describe('i18n', () => {
   const elFlat = flat(el);
   // Keys whose el value may equal en / lack Greek letters.
   // home.title: the brand name "Hand Talk Party" is intentionally not translated.
-  const BRAND_ALLOWLIST = new Set(['home.title']);
+  // home.language_en / home.language_el: language names are shown as endonyms
+  // ("English", "Ελληνικά") in both UI languages, so they are identical by design.
+  const BRAND_ALLOWLIST = new Set(['home.title', 'home.language_en', 'home.language_el']);
   const placeholders = (v: string) => [...new Set(v.match(/\{\{\s*\w+\s*\}\}/g) ?? [])].sort();
 
   it.each(Object.keys(enFlat))('%s is translated, Greek and placeholder-consistent', (key) => {
