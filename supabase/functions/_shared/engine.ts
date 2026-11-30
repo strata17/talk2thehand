@@ -10,35 +10,38 @@ export function isValidCode(code: string): boolean {
   return /^[A-Z]{4}$/.test(code);
 }
 
+// Distinct irrational steps per letter position so jittered attempts cover the whole code space.
+const STEPS = [0.6180339887498949, 0.4142135623730951, 0.7320508075688772, 0.6457513110645906];
+const MAX_ATTEMPTS = 5_000_000;
+
 export function makeRoomCode(rng: () => number, taken: Set<string>): string {
-  for (;;) {
+  if (taken.size >= LETTERS.length ** 4) throw new Error('no_codes_left');
+  // Flat retry loop. The first attempt uses the raw rng; later attempts add a
+  // deterministic per-position irrational jitter so a stuck/constant rng still varies.
+  const salt = taken.size;
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     let code = '';
     for (let i = 0; i < 4; i++) {
-      const idx = Math.min(LETTERS.length - 1, Math.floor(rng() * LETTERS.length));
-      code += LETTERS[idx];
+      let r = rng();
+      if (attempt > 0) {
+        r = (r + (salt + attempt) * STEPS[i]) % 1;
+      }
+      code += LETTERS[Math.min(LETTERS.length - 1, Math.floor(r * LETTERS.length))];
     }
     if (!taken.has(code)) return code;
-    // Guard against a degenerate rng (e.g. constant) looping forever.
-    if (taken.size >= LETTERS.length ** 4) throw new Error('no_codes_left');
-    rng = withJitter(rng, taken.size);
   }
+  throw new Error('no_codes_left');
 }
 
-// Perturbs a stuck rng deterministically so retries differ.
-function withJitter(rng: () => number, salt: number): () => number {
-  let n = salt + 1;
-  return () => {
-    n += 1;
-    return (rng() + n * 0.6180339887498949) % 1;
-  };
-}
-
+// Case-insensitive, whitespace-trimmed/collapsed comparison; returns the cleaned base name (+ suffix).
 export function uniqueName(name: string, existing: string[]): string {
-  const used = new Set(existing);
-  if (!used.has(name)) return name;
+  const clean = (s: string) => s.trim().replace(/\s+/g, ' ');
+  const base = clean(name);
+  const used = new Set(existing.map((e) => clean(e).toLowerCase()));
+  if (!used.has(base.toLowerCase())) return base;
   let n = 2;
-  while (used.has(`${name} ${n}`)) n++;
-  return `${name} ${n}`;
+  while (used.has(`${base} ${n}`.toLowerCase())) n++;
+  return `${base} ${n}`;
 }
 
 export function shuffle<T>(items: T[], rng: () => number): T[] {
@@ -106,9 +109,11 @@ export function canPlay(connectedCount: number): boolean {
   return connectedCount >= 3;
 }
 
+// Ids tied for the highest score; empty when there are no scores or the top score is 0.
 export function winners(scores: Record<string, number>): string[] {
   const ids = Object.keys(scores);
   if (ids.length === 0) return [];
   const max = Math.max(...ids.map((id) => scores[id]));
+  if (max <= 0) return [];
   return ids.filter((id) => scores[id] === max);
 }
