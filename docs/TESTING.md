@@ -10,7 +10,7 @@ Live backend tests (need the dev Supabase project and anonymous sign-ins enabled
 
 ## Play it on your iPhone
 1. Clone the repo, check out `claude/compassionate-maxwell-n7izes`, run `npm install`.
-2. Copy `.env.example` to `.env` and fill in the dev project's URL and publishable (anon) key. The key is public by design.
+2. Copy `.env.example` to `.env` (`Copy-Item .env.example .env` in PowerShell). It already holds the dev project URL and publishable key; the key is public by design.
 3. `npx expo start`, then scan the QR code with **Expo Go** on the iPhone.
 4. You need 3 players. Options: three phones; or **Practice mode** (Home → "Practice with bots") to play alone against two bots (once Task 10 lands).
 5. The `cards` table must contain the decks (`supabase/seed.sql`). On the dev project this was seeded for testing only; production seeding waits for the content review.
