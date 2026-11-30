@@ -13,6 +13,8 @@ export function useRoom(roomId: string | null | undefined) {
   const [userId, setUserId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<RoomError>(null);
+  // True after a background refetch failed; false again once every failed resource refetched OK.
+  const [stale, setStale] = useState(false);
 
   const subKey = useRef('');
   const userIdRef = useRef<string | null>(null);
@@ -20,6 +22,11 @@ export function useRoom(roomId: string | null | undefined) {
   const gen = useRef(0);
   // Per-resource request counters: only the latest issued request may write.
   const seq = useRef<Record<Resource, number>>({ room: 0, players: 0, hand: 0, submissions: 0 });
+  // Resources whose latest request failed / that have been applied at least once since (re)mount.
+  const failed = useRef(new Set<Resource>());
+  const loaded = useRef(new Set<Resource>());
+  const loadingRef = useRef(true);
+  const roomRef = useRef<Room | null>(null);
 
   /** Start a request; returns a predicate telling whether it is still the latest. */
   const begin = useCallback((r: Resource) => {
@@ -38,83 +45,148 @@ export function useRoom(roomId: string | null | undefined) {
     return id;
   }, []);
 
-  // Fetchers throw on query failure; callers decide how to surface it.
+  const finishLoading = useCallback(() => {
+    loadingRef.current = false;
+    setLoading(false);
+  }, []);
+
+  const markOk = useCallback(
+    (r: Resource) => {
+      failed.current.delete(r);
+      loaded.current.add(r);
+      setStale(failed.current.size > 0);
+      if (failed.current.size === 0 && loaded.current.size === 4) {
+        finishLoading();
+        // Every resource is healthy again: a previous load failure is over.
+        setError((e) => (e === 'load_failed' ? null : e));
+      }
+    },
+    [finishLoading],
+  );
+
+  const markFail = useCallback(
+    (r: Resource) => {
+      failed.current.add(r);
+      setStale(true);
+      // While loading, or when there is no room to show, the failure must be visible.
+      if (loadingRef.current || roomRef.current === null) {
+        setError((e) => (e === 'not_found' ? e : 'load_failed'));
+        finishLoading();
+      }
+    },
+    [finishLoading],
+  );
+
+  /**
+   * Runs one fetch as the latest request for `r`. Superseded requests are
+   * dropped silently; the current one reports success/failure for loading,
+   * error and stale bookkeeping. Throws on failure (callers decide to surface).
+   */
+  const track = useCallback(
+    async (r: Resource, work: (current: () => boolean) => Promise<void>) => {
+      const current = begin(r);
+      try {
+        await work(current);
+      } catch (e) {
+        if (current()) markFail(r);
+        throw e;
+      }
+      if (current()) markOk(r);
+    },
+    [begin, markOk, markFail],
+  );
+
   const fetchRoom = useCallback(async () => {
     if (!roomId) return;
-    const current = begin('room');
-    const { data, error: err } = await supabase
-      .from('rooms')
-      .select('*')
-      .eq('id', roomId)
-      .maybeSingle();
-    if (!current()) return;
-    if (err) throw err;
-    if (!data) {
-      setRoom(null);
-      setError('not_found');
-      return;
-    }
-    setRoom(data as Room);
-    setError((e) => (e === 'not_found' ? null : e));
-  }, [roomId, begin]);
+    await track('room', async (current) => {
+      const { data, error: err } = await supabase
+        .from('rooms')
+        .select('*')
+        .eq('id', roomId)
+        .maybeSingle();
+      if (!current()) return;
+      if (err) throw err;
+      if (!data) {
+        // Room deleted: drop everything derived from it and invalidate in-flight requests.
+        roomRef.current = null;
+        subKey.current = '';
+        seq.current.players++;
+        seq.current.hand++;
+        seq.current.submissions++;
+        setRoom(null);
+        setPlayers([]);
+        setHand([]);
+        setSubmissions([]);
+        setError('not_found');
+        return;
+      }
+      roomRef.current = data as Room;
+      setRoom(data as Room);
+      setError((e) => (e === 'not_found' ? null : e));
+    });
+  }, [roomId, track]);
 
   const fetchPlayers = useCallback(async () => {
     if (!roomId) return;
-    const current = begin('players');
-    const { data, error: err } = await supabase
-      .from('players')
-      .select('*')
-      .eq('room_id', roomId)
-      .order('seat', { ascending: true });
-    if (!current()) return;
-    if (err) throw err;
-    setPlayers((data ?? []) as Player[]);
-  }, [roomId, begin]);
+    await track('players', async (current) => {
+      const { data, error: err } = await supabase
+        .from('players')
+        .select('*')
+        .eq('room_id', roomId)
+        .order('seat', { ascending: true });
+      if (!current()) return;
+      if (err) throw err;
+      setPlayers((data ?? []) as Player[]);
+    });
+  }, [roomId, track]);
 
   const fetchHand = useCallback(async () => {
     if (!roomId) return;
-    const current = begin('hand');
-    const uid = await getUid();
-    if (!current()) return;
-    if (!uid) {
-      setHand([]);
-      return;
-    }
-    const { data: rows, error: err } = await supabase
-      .from('hands')
-      .select('card_id')
-      .eq('room_id', roomId)
-      .eq('player_id', uid)
-      .order('card_id', { ascending: true });
-    if (!current()) return;
-    if (err) throw err;
-    const ids = (rows ?? []).map((r: { card_id: string }) => r.card_id);
-    if (ids.length === 0) {
-      setHand([]);
-      return;
-    }
-    const { data: cards, error: err2 } = await supabase
-      .from('cards')
-      .select('id, text')
-      .in('id', ids);
-    if (!current()) return;
-    if (err2) throw err2;
-    const byId = new Map((cards ?? []).map((c: { id: string; text: string }) => [c.id, c.text]));
-    setHand(ids.filter((id) => byId.has(id)).map((id) => ({ cardId: id, text: byId.get(id)! })));
-  }, [roomId, begin, getUid]);
+    await track('hand', async (current) => {
+      const uid = await getUid();
+      if (!current()) return;
+      if (!uid) {
+        setHand([]);
+        return;
+      }
+      // Own hand only: scoped by player_id (RLS enforces the same server-side).
+      const { data: rows, error: err } = await supabase
+        .from('hands')
+        .select('card_id')
+        .eq('room_id', roomId)
+        .eq('player_id', uid)
+        .order('card_id', { ascending: true });
+      if (!current()) return;
+      if (err) throw err;
+      const ids = (rows ?? []).map((r: { card_id: string }) => r.card_id);
+      if (ids.length === 0) {
+        setHand([]);
+        return;
+      }
+      const { data: cards, error: err2 } = await supabase
+        .from('cards')
+        .select('id, text')
+        .in('id', ids);
+      if (!current()) return;
+      if (err2) throw err2;
+      const byId = new Map((cards ?? []).map((c: { id: string; text: string }) => [c.id, c.text]));
+      setHand(ids.filter((id) => byId.has(id)).map((id) => ({ cardId: id, text: byId.get(id)! })));
+    });
+  }, [roomId, track, getUid]);
 
   const fetchSubmissions = useCallback(async () => {
     if (!roomId) return;
-    const current = begin('submissions');
-    const { data, error: err } = await supabase
-      .from('round_submissions')
-      .select('*')
-      .eq('room_id', roomId)
-      .order('shuffle_order', { ascending: true });
-    if (!current()) return;
-    if (err) throw err;
-    setSubmissions((data ?? []) as Submission[]);
-  }, [roomId, begin]);
+    await track('submissions', async (current) => {
+      const { data, error: err } = await supabase
+        .from('round_submissions')
+        .select('*')
+        .eq('room_id', roomId)
+        .order('shuffle_order', { ascending: true });
+      if (!current()) return;
+      if (err) throw err;
+      setSubmissions((data ?? []) as Submission[]);
+    });
+  }, [roomId, track]);
 
   /** Background refetch (realtime / foreground): failures keep existing state. */
   const quiet = useCallback((p: Promise<unknown>) => {
@@ -126,32 +198,62 @@ export function useRoom(roomId: string | null | undefined) {
     [fetchRoom, fetchPlayers, fetchHand, fetchSubmissions],
   );
 
-  // Initial load.
+  // Initial load. `loading` ends only when all four resources were applied (by this
+  // request chain or a newer one, e.g. the SUBSCRIBED refetch) or a latest request failed.
   useEffect(() => {
     gen.current++;
     subKey.current = '';
+    userIdRef.current = null;
+    roomRef.current = null;
+    failed.current.clear();
+    loaded.current.clear();
+    loadingRef.current = true;
     let cancelled = false;
+    setUserId(null);
     setLoading(true);
     setError(null);
+    setStale(false);
     setRoom(null);
     setPlayers([]);
     setHand([]);
     setSubmissions([]);
+    if (!roomId) {
+      loadingRef.current = false;
+      setLoading(false);
+      return;
+    }
     (async () => {
       try {
         await getUid();
-        await refetchAll();
       } catch {
-        if (!cancelled) setError('load_failed');
-      } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setError('load_failed');
+          finishLoading();
+        }
+        return;
       }
+      // Failures are recorded per resource by `track`; nothing to do here.
+      await refetchAll().catch(() => {});
     })();
     return () => {
       cancelled = true;
       gen.current++;
     };
-  }, [roomId, refetchAll, getUid]);
+  }, [roomId, refetchAll, getUid, finishLoading]);
+
+  // Session identity changes (sign-out / re-auth as another user): reset and refetch the hand.
+  useEffect(() => {
+    if (!roomId) return;
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      const next = session?.user?.id ?? null;
+      if (next === userIdRef.current) return;
+      userIdRef.current = next;
+      setUserId(next);
+      // Deferred: supabase auth calls must not run inside this callback.
+      setTimeout(() => quiet(fetchHand()), 0);
+    });
+    return () => data.subscription.unsubscribe();
+  }, [roomId, fetchHand, quiet]);
 
   // Realtime subscriptions; refetch whenever the channel (re)joins.
   useEffect(() => {
@@ -198,5 +300,5 @@ export function useRoom(roomId: string | null | undefined) {
 
   const me = players.find((p) => p.id === userId) ?? null;
 
-  return { room, players, hand, submissions, me, loading, error };
+  return { room, players, hand, submissions, me, loading, error, stale };
 }

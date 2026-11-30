@@ -11,6 +11,7 @@ const KNOWN = [
   'not_host',
   'not_enough_players',
   'network_error',
+  'auth_error',
   'unauthorized',
   'bad_request',
   'not_in_room',

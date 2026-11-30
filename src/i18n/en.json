@@ -70,6 +70,7 @@
     "not_host": "Only the host can do that.",
     "not_enough_players": "Not enough players to start.",
     "network_error": "Network problem. Check your connection and try again.",
+    "auth_error": "Could not sign in. Check your connection and try again.",
     "unknown_error": "Something went wrong. Please try again.",
     "unauthorized": "Your session expired. Please restart the app.",
     "bad_request": "That request was not valid.",
