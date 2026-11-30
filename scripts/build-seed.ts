@@ -9,17 +9,27 @@ export type Decks = { en: Deck; el: Deck };
 
 const LANGUAGES = ['en', 'el'] as const;
 
-/** Quote a value as a SQL string literal, doubling single quotes. */
+/**
+ * Quote a value as a SQL string literal, doubling single quotes. Backslashes are passed
+ * through unchanged: Postgres has standard_conforming_strings on, so they are literal.
+ */
 export function sqlString(value: string): string {
   return `'${value.replace(/'/g, "''")}'`;
 }
 
-/** Deterministic: languages en then el; questions then answers; file order within each list. */
+/**
+ * Deterministic: languages en then el; questions then answers; file order within each list.
+ * Throws if any (language, kind) group is empty — an empty deck is always a bug, and an
+ * empty insert would otherwise produce invalid SQL ("values ;").
+ */
 export function buildSeedSql(decks: Decks): string {
   const rows: string[] = [];
   for (const lang of LANGUAGES) {
     const deck = decks[lang];
     for (const [kind, list] of [['question', deck.questions], ['answer', deck.answers]] as const) {
+      if (list.length === 0) {
+        throw new Error(`empty deck: ${lang} ${kind}`);
+      }
       for (const text of list) {
         rows.push(`  (${sqlString(lang)}, ${sqlString(kind)}, ${sqlString(text)})`);
       }
@@ -33,16 +43,35 @@ export function buildSeedSql(decks: Decks): string {
   ].join('\n');
 }
 
-function readDeck(root: string, lang: string): Deck {
+/** Reads and validates content/<lang>.json under root. Throws a message naming the file (and index). */
+export function readDeck(root: string, lang: string): Deck {
+  const rel = `content/${lang}.json`;
   const file = path.join(root, 'content', `${lang}.json`);
   if (!fs.existsSync(file)) {
-    throw new Error(`build-seed: missing content/${lang}.json — both decks are required to build the seed.`);
+    throw new Error(`build-seed: missing ${rel} — both decks are required to build the seed.`);
   }
-  const deck = JSON.parse(fs.readFileSync(file, 'utf8')) as Deck;
-  if (!Array.isArray(deck.questions) || !Array.isArray(deck.answers)) {
-    throw new Error(`build-seed: content/${lang}.json must be { "questions": string[], "answers": string[] }`);
+  let data: unknown;
+  try {
+    data = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (err) {
+    throw new Error(`build-seed: ${rel}: invalid JSON (${(err as Error).message})`);
   }
-  return deck;
+  if (typeof data !== 'object' || data === null || Array.isArray(data)) {
+    throw new Error(`build-seed: ${rel}: must be an object { "questions": string[], "answers": string[] }`);
+  }
+  const obj = data as Record<string, unknown>;
+  for (const key of ['questions', 'answers'] as const) {
+    const list = obj[key];
+    if (!Array.isArray(list)) {
+      throw new Error(`build-seed: ${rel}: "${key}" must be an array of strings`);
+    }
+    list.forEach((item, i) => {
+      if (typeof item !== 'string' || item.trim() === '') {
+        throw new Error(`build-seed: ${rel}: ${key}[${i}] must be a non-empty string`);
+      }
+    });
+  }
+  return { questions: obj.questions as string[], answers: obj.answers as string[] };
 }
 
 function main(): void {
