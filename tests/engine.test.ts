@@ -64,10 +64,47 @@ describe('room codes', () => {
     const taken = new Set<string>();
     for (let i = 0; i < 300; i++) taken.add(makeRoomCode(() => 0, taken));
     expect(taken.size).toBe(300);
+    // (handled in the stress test below)
     const all = new Set<string>();
     const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
     for (const a of L) for (const b of L) for (const c of L) for (const d of L) all.add(a + b + c + d);
     expect(() => makeRoomCode(() => 0, all)).toThrow('no_codes_left');
+  });
+});
+
+describe('makeRoomCode retry stress', () => {
+  const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const allCodes = (): string[] => {
+    const out: string[] = [];
+    for (const a of L) for (const b of L) for (const c of L) for (const d of L) out.push(a + b + c + d);
+    return out;
+  };
+
+  test('constant rng: 2000 consecutive calls each return a new valid code', () => {
+    const taken = new Set<string>();
+    for (let i = 0; i < 2000; i++) {
+      const c = makeRoomCode(() => 0, taken);
+      expect(isValidCode(c)).toBe(true);
+      expect(taken.has(c)).toBe(false);
+      taken.add(c);
+    }
+    expect(taken.size).toBe(2000);
+  });
+
+  test('nearly full space: finds one of the few free codes quickly', () => {
+    const codes = allCodes();
+    const free = new Set(['AAAA', 'MNOP', 'QRST', 'ZZZY', 'BCDE', 'WXYZ', 'HELP', 'GAME']);
+    const taken = new Set(codes.filter((c) => !free.has(c)));
+    expect(taken.size).toBe(456976 - free.size);
+    const t0 = Date.now();
+    const got = makeRoomCode(seeded(5), taken);
+    expect(Date.now() - t0).toBeLessThan(2000);
+    expect(free.has(got)).toBe(true);
+    expect(taken.has(got)).toBe(false);
+  });
+
+  test('full space throws no_codes_left', () => {
+    expect(() => makeRoomCode(seeded(5), new Set(allCodes()))).toThrow('no_codes_left');
   });
 });
 
