@@ -2,12 +2,11 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, font, radius, spacing } from '@/theme';
 
 /**
- * Flexible-height card: grows with its text between MIN and MAX height; text
- * shrinks (adjustsFontSizeToFit) and is clamped (numberOfLines) instead of
- * overflowing or being clipped by a fixed height.
+ * Flexible-height card: grows with its text (no maxHeight, no overflow clipping).
+ * Text shrinks (adjustsFontSizeToFit) and is clamped with an ellipsis
+ * (numberOfLines) so even a very long question can never be silently cut off.
  */
 export const CARD_MIN_HEIGHT = 84;
-export const CARD_MAX_HEIGHT = 240;
 
 export interface CardProps {
   text: string;
@@ -55,7 +54,8 @@ export function Card({
       <Text
         testID={testID ? `${testID}-text` : undefined}
         style={[styles.text, isQuestion ? styles.questionText : styles.answerText]}
-        numberOfLines={isQuestion ? 8 : 6}
+        numberOfLines={isQuestion ? 10 : 8}
+        ellipsizeMode="tail"
         adjustsFontSizeToFit
         minimumFontScale={0.6}
       >
@@ -117,13 +117,11 @@ export function PlayerRow({
 const styles = StyleSheet.create({
   card: {
     minHeight: CARD_MIN_HEIGHT,
-    maxHeight: CARD_MAX_HEIGHT,
     borderRadius: radius.lg,
     padding: spacing.lg,
     justifyContent: 'center',
     borderWidth: 3,
     borderColor: 'transparent',
-    overflow: 'hidden',
   },
   question: { backgroundColor: colors.question },
   answer: { backgroundColor: colors.card },

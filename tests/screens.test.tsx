@@ -1,5 +1,6 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { Alert } from 'react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import '@/i18n';
 
 jest.mock('react-native-safe-area-context', () =>
@@ -55,6 +56,7 @@ const baseRoom = {
   question_id: null,
   paused: false,
   submitted_count: 0,
+  round_winner_id: null,
   last_activity: '',
   created_at: '',
 };
@@ -228,7 +230,10 @@ describe('Round', () => {
     expect(answers).toHaveLength(2);
     expect(screen.queryByText('Bobby')).toBeNull();
     expect(screen.queryByText('Carla')).toBeNull();
+    expect(screen.getByTestId('confirm-pick-button').props.accessibilityState.disabled).toBe(true);
     await fireEvent.press(screen.getByTestId('answer-1'));
+    expect(mockedApi.pickWinner).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('confirm-pick-button'));
     await waitFor(() => expect(mockedApi.pickWinner).toHaveBeenCalledWith('room1', 's2'));
   });
 
@@ -238,19 +243,45 @@ describe('Round', () => {
       { id: 's1', room_id: 'room1', card_text: 'First', shuffle_order: 0, player_id: 'p2' },
       { id: 's2', room_id: 'room1', card_text: 'Second', shuffle_order: 1, player_id: 'p3' },
     ];
-    setRoom({ room: { ...playing, boss_id: 'p1', phase: 'judging' }, submissions: subs.map((s) => ({ ...s, player_id: null })) });
-    const { rerender } = await render(<Round />);
     setRoom({
-      room: { ...playing, boss_id: 'p1', phase: 'reveal' },
+      room: { ...playing, boss_id: 'p1', phase: 'reveal', round_winner_id: 'p3' },
       players: [P1, P2, mkPlayer('p3', 'Carla', 2, 1)],
       submissions: subs,
     });
-    await rerender(<Round />);
+    await render(<Round />);
     expect(screen.getByText('Bobby')).toBeTruthy();
     expect(screen.getByText('Carla')).toBeTruthy();
     expect(screen.getByText(t('results.winner', { name: 'Carla' }))).toBeTruthy();
     await fireEvent.press(screen.getByTestId('next-round-button'));
     await waitFor(() => expect(mockedApi.nextRound).toHaveBeenCalledWith('room1'));
+  });
+
+  it('reveal with no round_winner_id shows names, no winner banner, no crash', async () => {
+    setRoom({
+      room: { ...playing, boss_id: 'p1', phase: 'reveal', round_winner_id: null },
+      submissions: [
+        { id: 's1', room_id: 'room1', card_text: 'First', shuffle_order: 0, player_id: 'p2' },
+      ],
+    });
+    await render(<Round />);
+    expect(screen.getByText('Bobby')).toBeTruthy();
+    expect(screen.queryByTestId('winner-banner')).toBeNull();
+  });
+
+  it('highlights the winning submission at reveal', async () => {
+    setRoom({
+      room: { ...playing, boss_id: 'p1', phase: 'reveal', round_winner_id: 'p3' },
+      submissions: [
+        { id: 's1', room_id: 'room1', card_text: 'First', shuffle_order: 0, player_id: 'p2' },
+        { id: 's2', room_id: 'room1', card_text: 'Second', shuffle_order: 1, player_id: 'p3' },
+      ],
+    });
+    await render(<Round />);
+    expect(screen.getByTestId('winner-banner')).toBeTruthy();
+    const hl = (id: string) =>
+      JSON.stringify(screen.getByTestId(`${id}-text`).parent?.props.style);
+    expect(hl('answer-1')).toContain('"borderWidth":4');
+    expect(hl('answer-0')).not.toContain('"borderWidth":4');
   });
 
   it('shows the Waiting for players banner when paused', async () => {
@@ -290,17 +321,140 @@ describe('Results', () => {
   });
 });
 
+describe('Room error states', () => {
+  const failing = (error: string | null, extra: Record<string, unknown> = {}) =>
+    mockUseRoom.mockReturnValue({ room: null, players: [], hand: [], submissions: [], me: null, loading: false, error, ...extra });
+
+  it.each([
+    ['Lobby', Lobby],
+    ['Round', Round],
+    ['Results', Results],
+  ] as const)('%s shows a message and a Home button when the room is not found', async (_n, Comp) => {
+    failing('not_found');
+    await render(<Comp />);
+    expect(screen.getByText(t('errors.room_not_found'))).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('home-button'));
+    expect(mockReplace).toHaveBeenCalledWith('/');
+  });
+
+  it('shows load_failed message with a Home button', async () => {
+    failing('load_failed');
+    await render(<Lobby />);
+    expect(screen.getByText(t('errors.load_failed'))).toBeTruthy();
+    expect(screen.getByTestId('home-button')).toBeTruthy();
+  });
+
+  it('still shows loading while the first load is pending', async () => {
+    failing(null, { loading: true });
+    await render(<Round />);
+    expect(screen.getByText(t('round.loading'))).toBeTruthy();
+    expect(screen.queryByTestId('home-button')).toBeNull();
+  });
+
+  it('treats a non-member as an error instead of showing an empty player UI', async () => {
+    setRoom({ room: playing, me: null, hand: [] });
+    await render(<Round />);
+    expect(screen.getByText(t('errors.not_member'))).toBeTruthy();
+    expect(screen.queryByTestId('submit-button')).toBeNull();
+  });
+});
+
+describe('API errors are surfaced', () => {
+  it('Lobby: startGame rejection shows a readable message; double tap sends one call', async () => {
+    let reject: (e: unknown) => void = () => {};
+    mockedApi.startGame.mockImplementation(() => new Promise((_r, rej) => { reject = rej; }));
+    setRoom();
+    await render(<Lobby />);
+    await fireEvent.press(screen.getByTestId('start-button'));
+    await fireEvent.press(screen.getByTestId('start-button'));
+    expect(mockedApi.startGame).toHaveBeenCalledTimes(1);
+    reject({ code: 'deck_too_small' });
+    expect(await screen.findByText(t('errors.deck_too_small'))).toBeTruthy();
+  });
+
+  it('unknown future codes fall back to the generic message', async () => {
+    mockedApi.startGame.mockRejectedValue({ code: 'brand_new_code' });
+    setRoom();
+    await render(<Lobby />);
+    await fireEvent.press(screen.getByTestId('start-button'));
+    expect(await screen.findByText(t('errors.generic'))).toBeTruthy();
+  });
+
+  it('Lobby: endGame failure is shown (after confirm)', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    mockedApi.endGame.mockRejectedValue({ code: 'not_host' });
+    setRoom();
+    await render(<Lobby />);
+    await fireEvent.press(screen.getByTestId('end-game-button'));
+    expect(mockedApi.endGame).not.toHaveBeenCalled();
+    const buttons = alert.mock.calls[0][2]!;
+    await act(async () => {
+      buttons.find((b) => b.style === 'destructive')!.onPress!();
+    });
+    expect(await screen.findByText(t('errors.not_host'))).toBeTruthy();
+    alert.mockRestore();
+  });
+
+  it('Round: submitCard rejection shows the message and keeps the hand', async () => {
+    mockedApi.submitCard.mockRejectedValue({ code: 'not_in_hand' });
+    setRoom({ room: playing, hand: hand8 });
+    await render(<Round />);
+    await fireEvent.press(screen.getByTestId('hand-card-0'));
+    await fireEvent.press(screen.getByTestId('submit-button'));
+    expect(await screen.findByText(t('errors.not_in_hand'))).toBeTruthy();
+    expect(screen.getByTestId('hand-card-0')).toBeTruthy();
+  });
+
+  it('Round: pickWinner rejection shows the message', async () => {
+    mockedApi.pickWinner.mockRejectedValue({ code: 'wrong_phase' });
+    setRoom({
+      room: { ...playing, boss_id: 'p1', phase: 'judging' },
+      submissions: [{ id: 's1', room_id: 'room1', card_text: 'A', shuffle_order: 0, player_id: null }],
+    });
+    await render(<Round />);
+    await fireEvent.press(screen.getByTestId('answer-0'));
+    await fireEvent.press(screen.getByTestId('confirm-pick-button'));
+    expect(await screen.findByText(t('errors.wrong_phase'))).toBeTruthy();
+  });
+
+  it('Round: nextRound rejection shows the message', async () => {
+    mockedApi.nextRound.mockRejectedValue({ code: 'network_error' });
+    setRoom({ room: { ...playing, boss_id: 'p1', phase: 'reveal' }, submissions: [] });
+    await render(<Round />);
+    await fireEvent.press(screen.getByTestId('next-round-button'));
+    expect(await screen.findByText(t('errors.network_error'))).toBeTruthy();
+  });
+
+  it('Round: End game asks for confirmation first, cancel does nothing', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    setRoom({ room: playing, hand: hand8 });
+    await render(<Round />);
+    await fireEvent.press(screen.getByTestId('end-game-button'));
+    expect(alert).toHaveBeenCalled();
+    expect(mockedApi.endGame).not.toHaveBeenCalled();
+    const buttons = alert.mock.calls[0][2]!;
+    expect(buttons.find((b) => b.style === 'cancel')).toBeTruthy();
+    mockedApi.endGame.mockResolvedValue(undefined);
+    await act(async () => {
+      buttons.find((b) => b.style === 'destructive')!.onPress!();
+    });
+    expect(mockedApi.endGame).toHaveBeenCalledWith('room1');
+    alert.mockRestore();
+  });
+});
+
 describe('Greek text (Review Focus 6)', () => {
   const greekQuestion =
-    'Ποιος είναι ο πιο ανεκδιήγητος λόγος για να αργήσεις στη δουλειά ενώ έχεις υποσχεθεί σε όλους ότι θα είσαι εγκαίρως;;;;;;;;;;;;;;;;;;;;'.slice(0, 120);
-  const greekName = 'Αλεξανδρούπολιτισσοπούλου Μαρίαα'.slice(0, 30);
+    'Ποιο είναι το πιο απίθανο ηλεκτροκαρδιογράφημα που θα έδειχνε ο γιατρός στον υπερβολικά αγχωμένο θείο σου αύριο το πρωί;';
+  const greekName = 'Ευαγγελία Χατζηιωαννίδου-Άνθης';
+  const flat = (n: any) => Object.assign({}, ...[n.props.style].flat(Infinity).filter(Boolean));
 
   it('fixtures have the required lengths', async () => {
     expect(greekQuestion).toHaveLength(120);
     expect(greekName).toHaveLength(30);
   });
 
-  it('Card clamps lines, shrinks text and has flexible height', async () => {
+  it('Card text is clamped/shrunk and no ancestor can clip it with a max height', async () => {
     await render(<Card variant="question" text={greekQuestion} testID="q" caption={greekName} />);
     const text = screen.getByTestId('q-text');
     expect(text.props.numberOfLines).toBeGreaterThan(0);
@@ -311,16 +465,17 @@ describe('Greek text (Review Focus 6)', () => {
     expect(caption.props.numberOfLines).toBe(1);
     expect(caption.props.adjustsFontSizeToFit).toBe(true);
 
-    const flat = (n: any) => Object.assign({}, ...[n.props.style].flat(Infinity).filter(Boolean));
     let node = text.parent as any;
-    let style: any = {};
-    while (node && style.minHeight === undefined) {
-      style = flat(node);
+    let sawMin = false;
+    while (node) {
+      const style = flat(node);
+      expect(style.height).toBeUndefined();
+      expect(style.maxHeight).toBeUndefined();
+      expect(style.overflow).not.toBe('hidden');
+      if (style.minHeight > 0) sawMin = true;
       node = node.parent;
     }
-    expect(style.height).toBeUndefined();
-    expect(style.minHeight).toBeGreaterThan(0);
-    expect(style.maxHeight).toBeGreaterThan(style.minHeight);
+    expect(sawMin).toBe(true);
   });
 
   it('PlayerRow keeps a 30-char Greek name on one shrinking line', async () => {

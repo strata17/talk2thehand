@@ -3,19 +3,21 @@ import { useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useRoom } from '@/lib/useRoom';
 import { useLeave, useRoomNav } from '@/lib/useRoomNav';
+import { roomGate } from '@/components/RoomGate';
 import { winners } from '../../../supabase/functions/_shared/engine';
 import { PlayerRow } from '@/components/Card';
-import { Button, Heading, Muted, Screen } from '@/components/ui';
+import { Button, Heading, Screen } from '@/components/ui';
 import { colors, font } from '@/theme';
 
 export default function Results() {
   const { t } = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { room, players } = useRoom(id);
+  const { room, players, me, loading, error } = useRoom(id);
   const leave = useLeave(id);
   useRoomNav(id, room, 'results');
 
-  if (!room) return <Screen><Muted>{t('round.loading')}</Muted></Screen>;
+  const gate = roomGate({ room, me, loading, error, loadingLabel: t('round.loading') });
+  if (gate || !room) return gate;
 
   const winnerIds = new Set(winners(Object.fromEntries(players.map((p) => [p.id, p.score]))));
   const sorted = [...players].sort((a, b) => b.score - a.score || a.seat - b.seat);

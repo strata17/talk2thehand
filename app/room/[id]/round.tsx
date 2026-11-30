@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -6,42 +6,23 @@ import { api } from '@/lib/api';
 import { useRoom } from '@/lib/useRoom';
 import { useQuestion } from '@/lib/useQuestion';
 import { useLeave, useRoomNav } from '@/lib/useRoomNav';
+import { confirmEndGame, errorMessage } from '@/lib/errors';
+import { roomGate } from '@/components/RoomGate';
 import type { HandCard, Player, Room, Submission } from '@/lib/types';
 import { Card } from '@/components/Card';
 import { Banner, Button, Heading, Muted, Screen } from '@/components/ui';
 import { colors, spacing } from '@/theme';
 
-/**
- * Who won the round, at reveal time. Prefers an explicit
- * `winner_submission_id` on the room if the backend publishes one, otherwise
- * the submitter whose score went up since the last non-reveal snapshot.
- */
-function useWinnerId(room: Room, players: Player[], submissions: Submission[]): string | null {
-  const snapshot = useRef<{ round: number; scores: Record<string, number> }>({ round: -1, scores: {} });
-  const reveal = room.phase === 'reveal';
-  if (!reveal) {
-    snapshot.current = {
-      round: room.round_no,
-      scores: Object.fromEntries(players.map((p) => [p.id, p.score])),
-    };
-    return null;
-  }
-  const explicit = (room as Room & { winner_submission_id?: string | null }).winner_submission_id;
-  if (explicit) return submissions.find((s) => s.id === explicit)?.player_id ?? null;
-  const before = snapshot.current.scores;
-  const submitters = new Set(submissions.map((s) => s.player_id));
-  return players.find((p) => submitters.has(p.id) && p.score > (before[p.id] ?? p.score))?.id ?? null;
-}
-
 export default function Round() {
   const { t } = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { room, players, hand, submissions, me } = useRoom(id);
+  const { room, players, hand, submissions, me, loading, error } = useRoom(id);
   const question = useQuestion(room?.question_id);
   const leave = useLeave(id);
   useRoomNav(id, room, 'round');
 
-  if (!room) return <Screen><Muted>{t('round.loading')}</Muted></Screen>;
+  const gate = roomGate({ room, me, loading, error, loadingLabel: t('round.loading') });
+  if (gate || !room) return gate;
   return (
     <RoundBody
       room={room}
@@ -68,16 +49,18 @@ interface BodyProps {
 function RoundBody({ room, players, hand, submissions, me, question, leave }: BodyProps) {
   const { t } = useTranslation();
   const [selected, setSelected] = useState<string | null>(null);
+  const [pickedAnswer, setPickedAnswer] = useState<string | null>(null);
   const [submittedRound, setSubmittedRound] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     setSelected(null);
+    setPickedAnswer(null);
     setError(null);
   }, [room.round_no]);
 
-  const winnerId = useWinnerId(room, players, submissions);
+  const winnerId = room.phase === 'reveal' ? room.round_winner_id : null;
   const isBoss = !!me && me.id === room.boss_id;
   const isHost = !!me && me.id === room.host_id;
   const phase = room.phase;
@@ -96,9 +79,8 @@ function RoundBody({ room, players, hand, submissions, me, question, leave }: Bo
       await fn();
       onOk?.();
     } catch (e) {
-      const code = (e as { code?: string })?.code;
-      if (code === 'already_submitted') setSubmittedRound(room.round_no);
-      else setError(t(code && code !== 'unknown_error' ? `errors.${code}` : 'errors.generic'));
+      if ((e as { code?: string })?.code === 'already_submitted') setSubmittedRound(room.round_no);
+      else setError(errorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -174,13 +156,21 @@ function RoundBody({ room, players, hand, submissions, me, question, leave }: Bo
                 // Names appear only after the Boss picked (phase 'reveal').
                 caption={reveal ? nameOf(s.player_id) : undefined}
                 highlighted={isWinner}
-                onPress={
-                  phase === 'judging' && isBoss ? () => act(() => api.pickWinner(room.id, s.id)) : undefined
-                }
+                selected={phase === 'judging' && pickedAnswer === s.id}
+                onPress={phase === 'judging' && isBoss ? () => setPickedAnswer(s.id) : undefined}
               />
             );
           })}
         </View>
+      ) : null}
+
+      {phase === 'judging' && isBoss ? (
+        <Button
+          testID="confirm-pick-button"
+          label={t('round.confirm_pick')}
+          onPress={() => pickedAnswer && act(() => api.pickWinner(room.id, pickedAnswer))}
+          disabled={!pickedAnswer || busy}
+        />
       ) : null}
 
       {reveal && (isBoss || isHost) ? (
@@ -197,7 +187,7 @@ function RoundBody({ room, players, hand, submissions, me, question, leave }: Bo
           testID="end-game-button"
           variant="ghost"
           label={t('round.end_game')}
-          onPress={() => act(() => api.endGame(room.id))}
+          onPress={() => confirmEndGame(() => act(() => api.endGame(room.id)))}
         />
       ) : null}
       <Button testID="leave-button" variant="ghost" label={t('lobby.leave')} onPress={leave} />

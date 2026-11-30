@@ -42,7 +42,11 @@
     "answers": "Answers",
     "end_game": "End game",
     "round_of": "Round {{n}} of {{max}}",
-    "loading": "Loading..."
+    "loading": "Loading...",
+    "confirm_pick": "Pick this answer",
+    "end_confirm_title": "End the game?",
+    "end_confirm_message": "This ends the game for everyone.",
+    "cancel": "Cancel"
   },
   "results": {
     "title": "Results",
@@ -66,6 +70,15 @@
     "not_host": "Only the host can do that.",
     "not_enough_players": "Not enough players to start.",
     "network_error": "Network problem. Check your connection and try again.",
-    "unknown_error": "Something went wrong. Please try again."
+    "unknown_error": "Something went wrong. Please try again.",
+    "unauthorized": "Your session expired. Please restart the app.",
+    "bad_request": "That request was not valid.",
+    "not_in_room": "You are not in this game.",
+    "wrong_phase": "That is not possible right now.",
+    "room_full": "This game is full.",
+    "deck_too_small": "Not enough cards to start this game.",
+    "room_not_found": "This game no longer exists.",
+    "load_failed": "Could not load the game. Check your connection.",
+    "not_member": "You are not part of this game."
   }
 }

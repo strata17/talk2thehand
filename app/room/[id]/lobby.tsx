@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { api } from '@/lib/api';
 import { useRoom } from '@/lib/useRoom';
 import { useLeave, useRoomNav } from '@/lib/useRoomNav';
+import { confirmEndGame, errorMessage } from '@/lib/errors';
+import { roomGate } from '@/components/RoomGate';
 import { canPlay } from '../../../supabase/functions/_shared/engine';
 import { PlayerRow } from '@/components/Card';
 import { Banner, Button, Heading, Muted, Screen } from '@/components/ui';
@@ -13,24 +15,32 @@ import { colors, font, spacing } from '@/theme';
 export default function Lobby() {
   const { t } = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { room, players, me } = useRoom(id);
+  const { room, players, me, loading, error: roomError } = useRoom(id);
   const leave = useLeave(id);
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   useRoomNav(id, room, 'lobby');
 
-  if (!room) return <Screen><Muted>{t('round.loading')}</Muted></Screen>;
+  const gate = roomGate({ room, me, loading, error: roomError, loadingLabel: t('round.loading') });
+  if (gate || !room) return gate;
 
   const isHost = !!me && me.id === room.host_id;
   const enough = canPlay(players.length);
 
-  const start = async () => {
+  const run = async (fn: () => Promise<unknown>) => {
+    if (busy) return;
+    setBusy(true);
     setError(null);
     try {
-      await api.startGame(room.id);
+      await fn();
     } catch (e) {
-      const code = (e as { code?: string })?.code;
-      setError(t(code && code !== 'unknown_error' ? `errors.${code}` : 'errors.generic'));
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
     }
+  };
+  const start = () => {
+    void run(() => api.startGame(room.id));
   };
 
   return (
@@ -66,12 +76,12 @@ export default function Lobby() {
       {isHost ? (
         <>
           {!enough ? <Muted>{t('lobby.min_players')}</Muted> : null}
-          <Button testID="start-button" label={t('lobby.start')} onPress={start} disabled={!enough} />
+          <Button testID="start-button" label={t('lobby.start')} onPress={start} disabled={!enough || busy} />
           <Button
             testID="end-game-button"
             variant="ghost"
             label={t('lobby.end_game')}
-            onPress={() => api.endGame(room.id).catch(() => {})}
+            onPress={() => confirmEndGame(() => run(() => api.endGame(room.id)))}
           />
         </>
       ) : (
