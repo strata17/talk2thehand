@@ -1,0 +1,88 @@
+import { api, GameError } from '@/lib/api';
+
+jest.mock('@/lib/supabase', () => ({
+  ensureSession: jest.fn(async () => 'tok123'),
+  SUPABASE_URL: 'https://x.supabase.co',
+  SUPABASE_ANON_KEY: 'anon-key',
+  supabase: {},
+}));
+
+const fetchMock = jest.fn();
+beforeEach(() => {
+  fetchMock.mockReset();
+  (globalThis as any).fetch = fetchMock;
+});
+
+const res = (status: number, body: unknown) => ({
+  ok: status >= 200 && status < 300,
+  status,
+  json: async () => body,
+});
+
+describe('api', () => {
+  it('maps unknown_code 404 to GameError', async () => {
+    fetchMock.mockResolvedValue(res(404, { error: 'unknown_code' }));
+    const p = api.joinRoom('ABCD', 'Bob');
+    await expect(p).rejects.toBeInstanceOf(GameError);
+    await expect(p).rejects.toMatchObject({ code: 'unknown_code' });
+  });
+
+  it.each([
+    'game_in_progress',
+    'not_in_hand',
+    'already_submitted',
+    'not_boss',
+    'not_host',
+    'not_enough_players',
+  ])('maps %s', async (code) => {
+    fetchMock.mockResolvedValue(res(400, { error: code }));
+    await expect(api.startGame('r1')).rejects.toMatchObject({ code });
+  });
+
+  it('unknown 4xx -> unknown_error', async () => {
+    fetchMock.mockResolvedValue(res(400, { error: 'weird' }));
+    await expect(api.startGame('r1')).rejects.toMatchObject({ code: 'unknown_error' });
+    fetchMock.mockResolvedValue(res(500, null));
+    await expect(api.startGame('r1')).rejects.toMatchObject({ code: 'unknown_error' });
+  });
+
+  it('returns parsed JSON on success', async () => {
+    fetchMock.mockResolvedValue(res(200, { roomId: 'r9' }));
+    await expect(api.joinRoom('ABCD', 'Bob')).resolves.toEqual({ roomId: 'r9' });
+  });
+
+  it('sends correct request', async () => {
+    fetchMock.mockResolvedValue(res(200, { roomId: 'r9' }));
+    await api.joinRoom('ABCD', 'Bob');
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('https://x.supabase.co/functions/v1/game');
+    expect(init.method).toBe('POST');
+    expect(init.headers.Authorization).toBe('Bearer tok123');
+    expect(init.headers.apikey).toBe('anon-key');
+    expect(init.headers['Content-Type']).toBe('application/json');
+    expect(JSON.parse(init.body)).toEqual({ action: 'joinRoom', code: 'ABCD', name: 'Bob' });
+  });
+
+  it('normalizes join code', async () => {
+    fetchMock.mockResolvedValue(res(200, { roomId: 'r9' }));
+    await api.joinRoom(' ab cd ', 'Bob');
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).code).toBe('ABCD');
+  });
+
+  it('network failure -> network_error', async () => {
+    fetchMock.mockRejectedValue(new TypeError('Network request failed'));
+    await expect(api.heartbeat('r1')).rejects.toMatchObject({ code: 'network_error' });
+  });
+
+  it('builds bodies for other actions', async () => {
+    fetchMock.mockResolvedValue(res(200, {}));
+    await api.createRoom('Al', 'el', 5);
+    await api.submitCard('r', 'c');
+    await api.pickWinner('r', 's');
+    expect(fetchMock.mock.calls.map((c) => JSON.parse(c[1].body))).toEqual([
+      { action: 'createRoom', name: 'Al', language: 'el', maxRounds: 5 },
+      { action: 'submitCard', roomId: 'r', cardId: 'c' },
+      { action: 'pickWinner', roomId: 'r', submissionId: 's' },
+    ]);
+  });
+});
