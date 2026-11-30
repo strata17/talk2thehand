@@ -22,3 +22,6 @@ yarn-error.*
 .superpowers/
 supabase/.temp/
 coverage/
+
+# local env
+.env
