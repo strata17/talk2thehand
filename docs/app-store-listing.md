@@ -14,11 +14,11 @@ Pick one and **verify it is available in App Store Connect and not a trademark c
 
 Working title in the repo: "Hand Talk Party" (placeholder only; check availability too).
 
-Category: **Games > Card** (primary), **Games > Party** where offered as secondary.
+Category: primary **Games**, with subgenre **Card** (recommended); secondary **Games**, with subgenre **Board**. Real subgenre options include Card, Board, Trivia, Family and Word; there is no "Party" subgenre. Verify the current options in App Store Connect when filling the listing.
 
 ## 2. English (U.S.)
 
-**Subtitle (max 30):** `Cards, bluffs and bad ideas`  (27)
+**Subtitle (max 30):** `Cards, laughs and bad ideas`  (27 characters)
 
 **Promotional text (max 170):**
 New rounds, new chaos. Gather three or more friends, each on their own phone, and see who has the funniest hand tonight.  (120 characters)
@@ -40,7 +40,7 @@ Made for the sofa, the road trip and the late-night table. No account, no sign-u
 Adults only. This game contains crude humor and suggestive themes. Play with people who will laugh along.
 
 **Keywords (max 100, comma-separated, no spaces after commas):**
-`party game,card game,friends,group,adults,multiplayer,humor,funny,cards,party,game night,bluff`  (97 characters)
+`party game,card game,friends,group,adults,multiplayer,humor,funny,cards,party,game night,laughs`  (95 characters)
 
 **What's New (v1.0.0):**
 First release. Create a room, invite your friends and play.
@@ -54,7 +54,7 @@ First release. Create a room, invite your friends and play.
 
 **Name:** same as chosen English name, or a Greek variant: `[GREEK NAME - user to choose]`
 
-**Υπότιτλος (max 30):** `Κάρτες, μπλόφες, κακές ιδέες`  (28)
+**Υπότιτλος (max 30):** `Κάρτες, γέλια και κακές ιδέες`  (29 characters)
 
 **Promotional text:**
 Νέοι γύροι, νέο χάος. Μαζέψτε τρεις ή περισσότερους φίλους, ο καθένας με το κινητό του, και δείτε ποιος έχει το πιο αστείο χέρι απόψε.
@@ -76,7 +76,7 @@ First release. Create a room, invite your friends and play.
 Μόνο για ενήλικες. Το παιχνίδι περιέχει χοντροκομμένο χιούμορ και υπαινικτικά θέματα. Παίξτε με ανθρώπους που θα γελάσουν μαζί σας.
 
 **Λέξεις-κλειδιά (max 100):**
-`παιχνίδι παρέας,κάρτες,φίλοι,ενήλικες,πολλοί παίκτες,χιούμορ,αστείο,βραδιά παιχνιδιού,μπλόφα`
+`παιχνίδι παρέας,κάρτες,φίλοι,ενήλικες,πολλοί παίκτες,χιούμορ,αστείο,βραδιά παιχνιδιού,γέλια`  (91 characters; limit 100 including commas, no spaces after commas)
 
 **Τι νέο υπάρχει (v1.0.0):**
 Πρώτη έκδοση. Φτιάξε δωμάτιο, κάλεσε τους φίλους σου και παίξτε.
@@ -104,7 +104,7 @@ Answers to give in App Store Connect (wording of questions changes; match the in
 | User-generated content | No (players pick a display name only; no free text, images or chat shared) |
 | Messaging / chat between users | No |
 
-Expected result: 17+ or 18+ depending on the intensity chosen; select the highest option offered if unsure. Confirm the display name is the only user-entered text seen by others. If custom card text is ever added, guideline 1.2 (report, block, filter, contact) will apply.
+Expected result: **18+** (Apple's current scale is 4+/9+/13+/16+/18+). If the questionnaire computes a lower rating, use Apple's age-rating override in App Store Connect to set 18+. At submission, re-check the new capability and age-assurance questions that Apple has added to the questionnaire, and answer them to match the final build. Confirm the display name is the only user-entered text seen by others. If custom card text is ever added, guideline 1.2 (report, block, filter, contact) will apply.
 
 ## 5. App Review notes (draft)
 

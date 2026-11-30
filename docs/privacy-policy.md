@@ -34,7 +34,7 @@ Only to run the game: to show players in a room, deal cards, collect answers and
 
 ## Who we share it with
 
-We do not share data with anyone, apart from our hosting provider **Supabase**, which stores the data and runs the game backend on our behalf. The data is stored in the EU region (eu-central-1, Frankfurt). Supabase processes it only to provide that service. See Supabase's own privacy policy for details on how they operate their infrastructure.
+We do not share data with anyone, apart from our hosting provider **Supabase**, which stores the data and runs the game backend on our behalf. [TO CONFIRM: the data is stored in the EU region (eu-central-1, Frankfurt).] Supabase processes it only to provide that service. See Supabase's own privacy policy for details on how they operate their infrastructure.
 
 ## How long we keep it
 
@@ -42,11 +42,11 @@ We do not share data with anyone, apart from our hosting provider **Supabase**, 
 
 ## Your choices and rights
 
-Because we store no account details, we generally cannot identify a person from the data. If you are in the European Economic Area or elsewhere with similar laws, you may ask us what we hold, request correction or deletion, or complain to your data protection authority. Contact us at the address above and tell us the room code and display name you used so we can find the data. Leaving a room and closing the app stops further data being added.
+Because we store no account details, we generally cannot identify a person from the data. If you are in the European Economic Area or elsewhere with similar laws, you may ask us what we hold, request correction or deletion, or complain to your data protection authority. Contact us at the address above and tell us the room code and display name you used so we can find the data. [TO CONFIRM: leaving a room and closing the app stops further data being added.]
 
 ## Security
 
-Data is sent over encrypted connections. [TO CONFIRM against the real database security rules before publishing] Players in a room cannot see other players' private cards, and access to room data is limited by database security rules. No system is perfectly secure, so we cannot guarantee absolute security.
+[TO CONFIRM: data is sent over encrypted connections.] [TO CONFIRM against the real database security rules before publishing] Players in a room cannot see other players' private cards, and access to room data is limited by database security rules. No system is perfectly secure, so we cannot guarantee absolute security.
 
 ## Changes to this policy
 
